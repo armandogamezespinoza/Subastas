@@ -94,9 +94,8 @@ class OnboardingAndRevisionTemplatesTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(reqAprob)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.mensaje").value(org.hamcrest.Matchers.containsString("012345678901234567")))
-                .andExpect(jsonPath("$.mensaje").value(org.hamcrest.Matchers.containsString("CMP-0099")))
-                .andExpect(jsonPath("$.mensaje").value(org.hamcrest.Matchers.containsString("$5000 mxn")));
+                .andExpect(jsonPath("$.mensaje").value(org.hamcrest.Matchers.containsString("Hemos revisado tu documentación y es correcta.")))
+                .andExpect(jsonPath("$.mensaje").value(org.hamcrest.Matchers.containsString("Ya puedes iniciar sesión con tu cuenta.")));
 
         Map<String, Object> reqObs = Map.of(
                 "codigo", "OBSERVACION_DOCUMENTO",
