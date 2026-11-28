@@ -28,12 +28,8 @@ public class EmailTemplateInitializer implements CommandLineRunner {
                         "Aprobación de solicitud",
                         "Solicitud aprobada — Folio {folio} — SUBASTA",
                         "Hemos revisado tu documentación y es correcta.\n\n"
-                                + "Para terminar con el proceso de dar de alta tu usuario, es necesario realizar el depósito de $5000 mxn.\n\n"
-                                + "Puedes realizarlo por transferencia a la cuenta {numeroCuenta}\n\n"
-                                + "Colocando en el asunto de la transferencia tu folio {folio}\n\n"
-                                + "Puedes enviar la evidencia de la transferencia en este mismo hilo de correos.\n\n"
-                                + "Nosotros nos pondremos en contacto contigo"
-                ),
+                                + "Ya puedes iniciar sesión con tu cuenta.\n\n"
+                                + "Te esperamos.\n\n"),
                 new EmailTemplate(
                         EmailTemplateService.TEMPLATE_OBSERVACION_DOCUMENTO,
                         "Inconveniente con documentación",
@@ -41,8 +37,7 @@ public class EmailTemplateInitializer implements CommandLineRunner {
                         "Hola {nombreCliente}.\n\n"
                                 + "Encontramos un inconveniente con tu documentación, revisando el archivo anexado en el campo {campoDocumento} encontramos que {detalleInconveniente}\n\n"
                                 + "Quedamos atentos a tu respuesta por este medio para poder brindarle el seguimiento.\n\n"
-                                + "En caso de no recibir actualizaciones, procederemos con el rechazo de la solicitud."
-                ),
+                                + "En caso de no recibir actualizaciones, procederemos con el rechazo de la solicitud."),
                 new EmailTemplate(
                         EmailTemplateService.TEMPLATE_RECHAZO_DIRECTO,
                         "Rechazo de solicitud",
@@ -50,9 +45,7 @@ public class EmailTemplateInitializer implements CommandLineRunner {
                         "Hola {nombreCliente}.\n\n"
                                 + "Gracias por iniciar con el proceso para dar de alta tu usuario.\n\n"
                                 + "Un moderador ha rechazado tu solicitud.\n"
-                                + "Si presentas dudas o comentarios, puedes enviarlos por este medio, respondiendo al hilo de correos, o comunicandote al {telefonoContacto}"
-                )
-        );
+                                + "Si presentas dudas o comentarios, puedes enviarlos por este medio, respondiendo al hilo de correos, o comunicandote al {telefonoContacto}"));
 
         for (EmailTemplate template : defaults) {
             if (emailTemplateRepository.findByCodigo(template.getCodigo()).isEmpty()) {
@@ -61,4 +54,3 @@ public class EmailTemplateInitializer implements CommandLineRunner {
         }
     }
 }
-
