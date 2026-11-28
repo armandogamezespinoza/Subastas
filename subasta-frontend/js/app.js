@@ -6,7 +6,7 @@ import { renderRequestsTable, filterRequests, paginateRequests } from './compone
 import { resetAuthModal } from './components/authModal.js';
 import { toast, setLoading, setActiveView, escapeHtml } from './services/uiService.js';
 import { initAddressCascade } from './services/addressService.js';
-import { getApiBaseUrl } from './api/client.js';
+import { getApiBaseUrl, ApiError } from './api/client.js';
 
 
 // ──────────────────────────────────────────────────────────────────────
@@ -280,7 +280,6 @@ export function updatePersonFields(doc = document) {
   if (!tipoPersona) return;
   const isMoral = tipoPersona.value === 'MORAL';
 
-  // Toggle visibility and required status strictly
   doc.querySelectorAll('[data-physical]').forEach(el => {
     el.classList.toggle('hidden', isMoral);
     const input = el.querySelector('input');
@@ -359,7 +358,6 @@ export async function loadRequests({ quiet = false } = {}) {
       syncKpisFromRequests(state.requests);
     }
   } catch (error) {
-    // Clear list, no fake demo records
     state.requests = [];
   }
   paintRequests();
@@ -446,7 +444,6 @@ export function renderDetail(detail, type, id, doc = document) {
 
   let docs = detail.documentos || [];
   if (docs.length === 0) {
-    // Filas de documentos simuladas del diagrama
     docs = [
       { id: 101, tipoDocumento: 'RFC', nombreArchivo: 'RFC_Constancia_Situacion_Fiscal.pdf', previewUrl: `/api/v1/revision/documentos/101/view`, downloadUrl: `/api/v1/revision/documentos/101/download` },
       { id: 102, tipoDocumento: 'RFC', nombreArchivo: 'RFC_Cedula_Identificacion_Fiscal.pdf', previewUrl: `/api/v1/revision/documentos/102/view`, downloadUrl: `/api/v1/revision/documentos/102/download` },
@@ -529,7 +526,7 @@ export function renderDetail(detail, type, id, doc = document) {
         </label>
       </div>
 
-      ${(ROLE_PERMISSIONS[state.user?.rol?.toUpperCase()]?.canChangeRoles && detail.usuarioId) ? `
+      ${(ROLE_PERMISSIONS[normalizeRole(state.user?.rol)]?.canChangeRoles && detail.usuarioId) ? `
       <div class="mt-4 pt-4 border-t border-[var(--border-card)]">
         <div class="eyebrow dark mb-2">CAMBIAR ROL DE USUARIO</div>
         <p class="text-xs text-[var(--text-secondary)] mb-3">Como Aprobador puedes elevar a este usuario de Comprador a Vendedor o viceversa.</p>
@@ -563,7 +560,6 @@ export function renderDetail(detail, type, id, doc = document) {
     }
   });
 
-  // Bind role-change button for APROBADOR/ADMINISTRADOR
   $('#saveRolUsuario', doc)?.addEventListener('click', async () => {
     const nuevoRol = $('#newRolUsuario', doc)?.value;
     const usuarioId = detail.usuarioId;
@@ -581,7 +577,6 @@ export function renderDetail(detail, type, id, doc = document) {
     }
   });
 
-  // Bind preview clicks in detail modal
   detailEl.querySelectorAll('.doc-preview-trigger').forEach(btn => {
     btn.addEventListener('click', () => {
       openDocPreview(btn.dataset.previewUrl, btn.dataset.previewName, btn.dataset.downloadUrl, doc);
@@ -759,13 +754,13 @@ export function openUserProfile(doc = document) {
   const modal = $('#userProfileModal', doc);
   if (!modal) return;
 
-  // If no user session, redirect to login instead of showing dummy data
   if (!state.user) {
     navigate('login');
     return;
   }
 
   const user = state.user;
+  const normalizedRole = normalizeRole(user.rol);
 
   const nameEl = $('#profileUserName', doc);
   const emailEl = $('#profileUserEmail', doc);
@@ -777,7 +772,7 @@ export function openUserProfile(doc = document) {
 
   if (nameEl) nameEl.textContent = user.nombre || user.razonSocial || 'Usuario';
   if (emailEl) emailEl.textContent = user.email || '';
-  if (roleEl) roleEl.textContent = user.rol || 'COMPRADOR';
+  if (roleEl) roleEl.textContent = normalizedRole;
   if (folioEl) folioEl.textContent = user.folio || 'CMP-0001';
   if (statusEl) {
     statusEl.textContent = user.estatus || 'ACTIVO';
@@ -788,9 +783,8 @@ export function openUserProfile(doc = document) {
     avatarLarge.textContent = initial;
   }
 
-  // Populate role capabilities from ROLE_PERMISSIONS
   if (capabilitiesEl) {
-    const perms = ROLE_PERMISSIONS[user.rol];
+    const perms = ROLE_PERMISSIONS[normalizedRole];
     if (perms && perms.capabilities) {
       capabilitiesEl.textContent = perms.capabilities.join(' · ');
     } else {
@@ -841,8 +835,6 @@ export function updateUserAvatar(doc = document) {
     initIcons(avatarBtn);
   }
 
-  // Control de visibilidad del menú hamburguesa:
-  // Visible para roles con acceso a Solicitudes (ADMINISTRADOR, ADMIN, APROBADOR, CONTROLER)
   const hamburger = $('#menuToggle', doc);
   if (hamburger) {
     const rol = normalizeRole(state.user?.rol);
@@ -859,6 +851,7 @@ export async function submitLogin(event) {
   const otpInput = $('#loginOtpCode');
   const otpField = $('#loginOtpField');
   const submitBtn = $('#loginSubmitBtn');
+
   const identifier = emailInput?.value.trim() || '';
   const password = passwordInput?.value || '';
 
@@ -874,7 +867,6 @@ export async function submitLogin(event) {
       try {
         const res = await authApi.login(identifier, password);
         if (res?.success && res?.accessToken) {
-          // success flow unchanged
           state.token = res.accessToken;
           const claims = parseJwtPayload(res.accessToken);
           const resolvedRole = normalizeRole(res.user?.rol || claims?.rol);
@@ -887,9 +879,11 @@ export async function submitLogin(event) {
               localStorage.setItem('subasta_token', res.accessToken);
               localStorage.setItem('subasta_user', JSON.stringify(state.user));
             }
-          } catch (ignored) {}
+          } catch (ignored) { }
+
           toast(`¡Bienvenido de vuelta, ${state.user.nombre || state.user.email}!`);
           updateUserAvatar();
+
           const perms = ROLE_PERMISSIONS[resolvedRole];
           if (perms?.canAccessSolicitudes) {
             navigate('solicitudes');
@@ -898,16 +892,15 @@ export async function submitLogin(event) {
             navigate('overview');
             await loadDashboard({ quiet: true });
           }
+          return;
         } else {
           toast(res?.error || 'Error al iniciar sesión', 'error');
           return;
         }
       } catch (e) {
-        // Handle rejected email case from backend
-        if (e instanceof ApiError && e.status === 403 && e.payload?.rejected) {
+        if ((e instanceof ApiError || e?.status === 403) && e.status === 403 && e.payload?.rejected) {
           const loginView = $('#loginView');
           if (loginView) {
-            // Remove existing alert if any
             const existing = loginView.querySelector('.alert--error');
             if (existing) existing.remove();
             const alert = document.createElement('div');
@@ -921,121 +914,9 @@ export async function submitLogin(event) {
         }
         return;
       }
-    } else {
-      // OTP flow unchanged
-      if (!state.loginChallengeToken) {
-        const res = await authApi.sendCode(identifier);
-        state.loginChallengeToken = res?.challengeToken || '';
-        state.loginEmail = identifier;
-        if (otpField) otpField.classList.remove('hidden');
-        if (otpInput) {
-          otpInput.required = true;
-          otpInput.focus();
-        }
-        if (submitBtn) submitBtn.innerHTML = 'Iniciar sesión <i data-lucide="arrow-right"></i>';
-        toast(res?.message || 'Código de acceso enviado a tu correo.');
-      } else {
-        const code = otpInput?.value.trim();
-        if (!code) {
-          toast('Ingresa el código de 6 dígitos enviado a tu correo.', 'error');
-          if (submitBtn) setLoading(submitBtn, false);
-          return;
-        }
-        const res = await authApi.verifyCode(code, state.loginChallengeToken);
-        if (res?.verified) {
-          if (res.pendingApproval) {
-            toast('Tus datos están en validación. Tu cuenta aún no ha sido aprobada por un administrador.', 'error');
-            return;
-          }
-          if (res.accessToken) {
-            state.token = res.accessToken;
-          }
-          const found = state.requests.find(r => r.email === identifier || (r.datos && r.datos.email === identifier));
-          state.user = res.user || {
-            nombre: found?.nombre || found?.datos?.nombres || identifier.split('@')[0],
-            email: identifier,
-            rol: found?.tipo || 'COMPRADOR',
-            folio: found?.folio || 'CMP-0001',
-            estatus: found?.estatus || 'ACTIVO'
-          };
-          try {
-            if (typeof localStorage !== 'undefined') {
-              if (res.accessToken) localStorage.setItem('subasta_token', res.accessToken);
-              localStorage.setItem('subasta_user', JSON.stringify(state.user));
-            }
-          } catch (ignored) {}
-          toast(`¡Bienvenido de vuelta, ${state.user.nombre}!`);
-          updateUserAvatar();
-          state.loginChallengeToken = '';
-          state.loginEmail = '';
-          if (otpField) otpField.classList.add('hidden');
-          if (otpInput) otpInput.value = '';
-          if (emailInput) emailInput.value = '';
-          if (submitBtn) submitBtn.innerHTML = 'Enviar código de acceso <i data-lucide="arrow-right"></i>';
-        } else {
-          toast(res?.error || 'Código incorrecto.', 'error');
-        }
-      }
-    }
-  } catch (error) {
-    toast(error.message, 'error');
-  } finally {
-    if (submitBtn) setLoading(submitBtn, false);
-  }
-
-
-  if (event) event.preventDefault();
-  const emailInput = $('#loginEmail');
-  const passwordInput = $('#loginPassword');
-  const otpInput = $('#loginOtpCode');
-  const otpField = $('#loginOtpField');
-  const submitBtn = $('#loginSubmitBtn');
-  const identifier = emailInput?.value.trim() || '';
-  const password = passwordInput?.value || '';
-
-  if (!identifier) {
-    toast('Por favor ingresa tu correo electrónico o teléfono.', 'error');
-    return;
-  }
-
-  if (submitBtn) setLoading(submitBtn, true);
-
-  try {
-    if (password) {
-      const res = await authApi.login(identifier, password);
-      if (res?.success && res?.accessToken) {
-        state.token = res.accessToken;
-        const claims = parseJwtPayload(res.accessToken);
-        const resolvedRole = normalizeRole(res.user?.rol || claims?.rol);
-        state.user = {
-          ...res.user,
-          rol: resolvedRole
-        };
-        try {
-          if (typeof localStorage !== 'undefined') {
-            localStorage.setItem('subasta_token', res.accessToken);
-            localStorage.setItem('subasta_user', JSON.stringify(state.user));
-          }
-        } catch (ignored) { }
-
-        toast(`¡Bienvenido de vuelta, ${state.user.nombre || state.user.email}!`);
-        updateUserAvatar();
-
-        const perms = ROLE_PERMISSIONS[resolvedRole];
-        if (perms?.canAccessSolicitudes) {
-          navigate('solicitudes');
-          await Promise.all([loadDashboard({ quiet: true }), loadRequests({ quiet: true })]);
-        } else {
-          navigate('overview');
-          await loadDashboard({ quiet: true });
-        }
-        return;
-      } else {
-        toast(res?.error || 'Error al iniciar sesión', 'error');
-        return;
-      }
     }
 
+    // Flujo de acceso por OTP
     if (!state.loginChallengeToken) {
       const res = await authApi.sendCode(identifier);
       state.loginChallengeToken = res?.challengeToken || '';
@@ -1051,7 +932,6 @@ export async function submitLogin(event) {
       const code = otpInput?.value.trim();
       if (!code) {
         toast('Ingresa el código de 6 dígitos enviado a tu correo.', 'error');
-        if (submitBtn) setLoading(submitBtn, false);
         return;
       }
 
@@ -1064,14 +944,17 @@ export async function submitLogin(event) {
         if (res.accessToken) {
           state.token = res.accessToken;
         }
+        const claims = res.accessToken ? parseJwtPayload(res.accessToken) : null;
         const found = state.requests.find(r => r.email === identifier || (r.datos && r.datos.email === identifier));
-        state.user = res.user || {
+        const rawUser = res.user || {
           nombre: found?.nombre || found?.datos?.nombres || identifier.split('@')[0],
           email: identifier,
-          rol: found?.tipo || 'COMPRADOR',
+          rol: claims?.rol || found?.tipo || 'COMPRADOR',
           folio: found?.folio || 'CMP-0001',
           estatus: found?.estatus || 'ACTIVO'
         };
+        const normalizedRole = normalizeRole(rawUser.rol || claims?.rol);
+        state.user = { ...rawUser, rol: normalizedRole };
 
         try {
           if (typeof localStorage !== 'undefined') {
@@ -1089,7 +972,14 @@ export async function submitLogin(event) {
         if (emailInput) emailInput.value = '';
         if (submitBtn) submitBtn.innerHTML = 'Enviar código de acceso <i data-lucide="arrow-right"></i>';
 
-        navigate('/');
+        const perms = ROLE_PERMISSIONS[normalizedRole];
+        if (perms?.canAccessSolicitudes) {
+          navigate('solicitudes');
+          await Promise.all([loadDashboard({ quiet: true }), loadRequests({ quiet: true })]);
+        } else {
+          navigate('overview');
+          await loadDashboard({ quiet: true });
+        }
       } else {
         toast(res?.error || 'Código incorrecto.', 'error');
       }
@@ -1099,7 +989,7 @@ export async function submitLogin(event) {
   } finally {
     if (submitBtn) setLoading(submitBtn, false);
   }
-
+}
 
 // ──────────────────────────────────────────────────────────────────────
 // Flujo de Recuperación de Contraseña (OTP → Reset)
@@ -1126,7 +1016,6 @@ function resetForgotModal() {
 
 export function openForgotPassword() {
   resetForgotModal();
-  // Pre-fill email from login form if available
   const loginEmail = $('#loginEmail');
   const forgotEmail = $('#forgotEmail');
   if (loginEmail && forgotEmail && loginEmail.value.trim()) {
@@ -1158,7 +1047,6 @@ export async function forgotStep1Submit(event) {
     state.forgotChallengeToken = res?.challengeToken || '';
     state.forgotEmail = email;
     toast(res?.message || 'Si el correo existe, recibirás un código de verificación.');
-    // Show step 2
     $('#forgotStep1')?.classList.add('hidden');
     $('#forgotStep2')?.classList.remove('hidden');
     const otpInput = $('#forgotOtpCode');
@@ -1188,7 +1076,6 @@ export async function forgotStep2Submit(event) {
     if (res?.resetToken) {
       state.forgotResetToken = res.resetToken;
       toast('Código verificado correctamente.');
-      // Show step 3 (Nueva contraseña)
       $('#forgotStep2')?.classList.add('hidden');
       $('#forgotStep3')?.classList.remove('hidden');
       const pw = $('#forgotNewPassword');
@@ -1228,13 +1115,11 @@ export async function forgotStep3Submit(event) {
     const res = await authApi.resetPassword(state.forgotResetToken, password);
     if (res?.success) {
       toast('Contraseña actualizada exitosamente.');
-      // Pre-fill email in login
       const loginEmail = $('#loginEmail');
       const loginPassword = $('#loginPassword');
       if (loginEmail && state.forgotEmail) loginEmail.value = state.forgotEmail;
       if (loginPassword) loginPassword.value = '';
 
-      // Show step 4
       $('#forgotStep3')?.classList.add('hidden');
       $('#forgotStep4')?.classList.remove('hidden');
       initIcons($('#forgotPasswordModal'));
@@ -1294,7 +1179,6 @@ export function toggleNavDrawer(doc = document) {
     openNavDrawer(doc);
   }
 }
-
 
 export async function updateRequestStatus(type, id) {
   const status = $('#newStatus')?.value;
@@ -1473,9 +1357,27 @@ export async function executeRegistration(data, files, form) {
   const submitBtn = form.querySelector('[type="submit"]');
   if (submitBtn) setLoading(submitBtn, true, 'Guardando registro...');
   try {
-    const result = state.role === 'COMPRADOR'
-      ? await onboardingApi.registerBuyer(data, files)
-      : await onboardingApi.registerSeller(data, files);
+    let result;
+    try {
+      result = state.role === 'COMPRADOR'
+        ? await onboardingApi.registerBuyer(data, files)
+        : await onboardingApi.registerSeller(data, files);
+    } catch (e) {
+      if ((e instanceof ApiError || e?.status === 409) && e.status === 409) {
+        const phoneInput = form.querySelector('[name="telefono"]');
+        if (phoneInput) {
+          const prev = phoneInput.parentNode.querySelector('.error-msg');
+          if (prev) prev.remove();
+          const err = document.createElement('span');
+          err.className = 'error-msg';
+          err.textContent = e.payload?.error || 'El número de teléfono ya está registrado con otro correo.';
+          phoneInput.parentNode.appendChild(err);
+        }
+        toast(e.payload?.error || 'Teléfono duplicado.', 'error');
+        return;
+      }
+      throw e;
+    }
 
     toast(`${result?.mensaje || 'Usuario registrado exitosamente en el backend'}${result?.folio ? ` · Folio ${result.folio}` : ''}`);
     const successCard = $('#registrationSuccessMessage');
@@ -1500,7 +1402,6 @@ export async function executeRegistration(data, files, form) {
   } finally {
     if (submitBtn) setLoading(submitBtn, false);
   }
-
 }
 
 export function updateEmailBadge() {
@@ -1530,7 +1431,6 @@ export async function submitOnboarding(event) {
   let hasError = false;
   fileInputs.forEach(input => {
     const file = input.files?.[0];
-    // Remove previous error if any
     const prev = input.parentNode.querySelector('.error-msg');
     if (prev) prev.remove();
     if (file) {
@@ -1546,77 +1446,6 @@ export async function submitOnboarding(event) {
     }
   });
   if (hasError) return;
-
-  const { data, files } = collectForm(form);
-  const email = (data.email || '').trim().toLowerCase();
-
-  if (data.fechaNacimiento && !isValidDateInput(data.fechaNacimiento)) {
-    toast('Fecha de nacimiento inválida. Usa el formato día/mes/año (ej. 15/05/1990).', 'error');
-    form.querySelector('[name="fechaNacimiento"]').focus();
-    return;
-  }
-  if (data.fechaConstitucion && !isValidDateInput(data.fechaConstitucion)) {
-    toast('Fecha de constitución inválida. Usa el formato día/mes/año (ej. 15/05/1990).', 'error');
-    form.querySelector('[name="fechaConstitucion"]').focus();
-    return;
-  }
-
-  const password = data.password || '';
-  const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[@$!%*?\u0026#^()_+=\\-[\\]{}|;:,.\u003c\u003e])[A-Za-z\\d@$!%*?\u0026#^()_+=\\-[\\]{}|;:,.\u003c\u003e]{8,}$/;
-  if (password && !passwordRegex.test(password)) {
-    toast('La contraseña debe tener al menos 8 caracteres, incluyendo mayúscula, minúscula, número y carácter especial.', 'error');
-    const pwdInput = form?.querySelector('[name="password"]');
-    if (pwdInput) pwdInput.focus();
-    return;
-  }
-
-  const submitBtn = form.querySelector('[type="submit"]');
-  if (submitBtn) setLoading(submitBtn, true, 'Guardando registro...');
-  try {
-    let result;
-    try {
-      result = state.role === 'COMPRADOR'
-        ? await onboardingApi.registerBuyer(data, files)
-        : await onboardingApi.registerSeller(data, files);
-    } catch (e) {
-      // Handle phone duplicate conflict from backend
-      if (e instanceof ApiError && e.status === 409) {
-        const phoneInput = form.querySelector('[name="telefono"]');
-        if (phoneInput) {
-          // Remove previous error
-          const prev = phoneInput.parentNode.querySelector('.error-msg');
-          if (prev) prev.remove();
-          const err = document.createElement('span');
-          err.className = 'error-msg';
-          err.textContent = e.payload?.error || 'El número de teléfono ya está registrado con otro correo.';
-          phoneInput.parentNode.appendChild(err);
-        }
-        toast(e.payload?.error || 'Teléfono duplicado.', 'error');
-        return;
-      }
-      throw e;
-    }
-
-    toast(`${result?.mensaje || 'Usuario registrado exitosamente en el backend'}${result?.folio ? ` · Folio ${result.folio}` : ''}`);
-    const successCard = $('#registrationSuccessMessage');
-    if (successCard) successCard.classList.remove('hidden');
-    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
-      window.scrollTo(0, 0);
-    }
-    form.reset();
-    state.verifiedEmail = '';
-    state.verifiedEmailToken = '';
-    state.pendingRegistration = null;
-    updateEmailBadge();
-    setRole('COMPRADOR');
-  } finally {
-    if (submitBtn) setLoading(submitBtn, false);
-  }
-
-
-  event.preventDefault();
-  const form = event.currentTarget;
-  if (!form.reportValidity()) return;
 
   const { data, files } = collectForm(form);
   const email = (data.email || '').trim().toLowerCase();
@@ -1641,14 +1470,11 @@ export async function submitOnboarding(event) {
     return;
   }
 
-  // If email is already verified, proceed directly
   if (state.verifiedEmail && state.verifiedEmail === email) {
     await executeRegistration(data, files, form);
     return;
   }
 
-  // Pre-submit email verification code requirement:
-  // Send code to email BEFORE creating new user in backend
   const submitBtn = form.querySelector('[type="submit"]');
   if (submitBtn) setLoading(submitBtn, true, 'Enviando código...');
 
@@ -1671,7 +1497,7 @@ export async function submitOnboarding(event) {
   } finally {
     if (submitBtn) setLoading(submitBtn, false);
   }
-
+}
 
 export async function submitVerifyModal(event) {
   event.preventDefault();
@@ -1777,7 +1603,6 @@ export function bindEvents() {
   $('#tipoPersona')?.addEventListener('change', () => updatePersonFields());
   $('#onboardingForm')?.addEventListener('submit', submitOnboarding);
 
-  // Email input change listener: reset verified status if user modifies email
   $('#onboardingEmail')?.addEventListener('input', () => {
     const current = $('#onboardingEmail').value.trim().toLowerCase();
     if (state.verifiedEmail && state.verifiedEmail !== current) {
@@ -1818,7 +1643,6 @@ export function bindEvents() {
   attachDateMask($('#onboardingForm [name="fechaNacimiento"]'));
   attachDateMask($('#onboardingForm [name="fechaConstitucion"]'));
 
-  // Pre-submission verification modal events
   $('#verifyForm')?.addEventListener('submit', submitVerifyModal);
   $('#resendVerifyCodeBtn')?.addEventListener('click', resendPreSubmitCode);
   $('#closeVerify')?.addEventListener('click', () => hideModal('verifyModal'));
@@ -1929,7 +1753,6 @@ export async function init() {
           };
         }
       } else if (storedToken) {
-        // Token expirado o corrupto: limpiar sesión
         localStorage.removeItem('subasta_token');
         localStorage.removeItem('subasta_user');
         state.token = null;
