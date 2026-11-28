@@ -13,7 +13,7 @@ async function loadModule(modulePath) {
 describe('Frontend Enhancements (TDD)', () => {
   let dom, document, window;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     const html = fs.readFileSync(path.resolve(__dirname, '../index.html'), 'utf-8');
     dom = new JSDOM(html, { runScripts: 'outside-only', url: 'http://localhost/' });
     document = dom.window.document;
