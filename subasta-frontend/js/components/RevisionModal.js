@@ -5,7 +5,8 @@
 // The modal fetches email templates from /api/v1/revision/plantillas,
 // renders subject/body, allows editing, and sends via POST /api/v1/revision/plantillas/enviar.
 
-import { revisionApi } from '../api/revisionApi.js';
+import { revisionApi as defaultRevisionApi } from '../api/revisionApi.js';
+export let revisionApi = defaultRevisionApi;
 import { toast } from '../services/uiService.js';
 
 // Cache templates after first fetch
@@ -14,8 +15,9 @@ let cachedTemplates = null;
 export async function openRevisionModal(requestId, action, problematicField = '') {
   try {
     // Ensure templates are loaded
-    if (!cachedTemplates) {
-      const list = await revisionApi.getTemplates();
+    const api = revisionApi || defaultRevisionApi;
+    if (!cachedTemplates || api !== defaultRevisionApi) {
+      const list = await api.getTemplates();
       cachedTemplates = list; // expecting [{ codigo, asunto, cuerpo }]
     }
 
@@ -105,7 +107,7 @@ export async function openRevisionModal(requestId, action, problematicField = ''
           mensaje: bodyTextarea.value,
           solicitudId: requestId
         };
-        await revisionApi.sendEmail(payload);
+        await (revisionApi || defaultRevisionApi).sendEmail(payload);
         toast('Correo enviado correctamente');
         modal.remove();
       } catch (err) {
