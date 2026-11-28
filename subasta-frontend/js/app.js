@@ -982,7 +982,7 @@ export async function submitLogin(event) {
   } finally {
     if (submitBtn) setLoading(submitBtn, false);
   }
-}
+
 
   if (event) event.preventDefault();
   const emailInput = $('#loginEmail');
@@ -1099,7 +1099,7 @@ export async function submitLogin(event) {
   } finally {
     if (submitBtn) setLoading(submitBtn, false);
   }
-}
+
 
 // ──────────────────────────────────────────────────────────────────────
 // Flujo de Recuperación de Contraseña (OTP → Reset)
@@ -1612,7 +1612,7 @@ export async function submitOnboarding(event) {
   } finally {
     if (submitBtn) setLoading(submitBtn, false);
   }
-}
+
 
   event.preventDefault();
   const form = event.currentTarget;
@@ -1671,7 +1671,7 @@ export async function submitOnboarding(event) {
   } finally {
     if (submitBtn) setLoading(submitBtn, false);
   }
-}
+
 
 export async function submitVerifyModal(event) {
   event.preventDefault();
