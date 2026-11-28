@@ -391,9 +391,7 @@ class QaBackendFixesTests {
         SentEmail approvalMail = emailService.getSentCustomEmails().get(1);
         assertThat(approvalMail.to()).isEqualTo(email);
         assertThat(approvalMail.body()).contains("Hemos revisado tu documentación y es correcta.");
-        assertThat(approvalMail.body()).contains("$5000 mxn");
-        assertThat(approvalMail.body()).contains("012345678901234567");
-        assertThat(approvalMail.body()).contains(folio);
+        assertThat(approvalMail.body()).contains("Ya puedes iniciar sesión con tu cuenta.");
 
         // 3. Cambiar a NEGADO -> desactiva usuario y bloquea login
         mockMvc.perform(put("/api/v1/revision/solicitudes/COMPRADOR/" + comp.getId() + "/estatus")
