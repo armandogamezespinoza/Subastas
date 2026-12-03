@@ -2,7 +2,7 @@ const cards = [
   { key: 'total', label: 'Solicitudes totales', foot: 'Todos los perfiles', icon: 'layers-3', accent: true },
   { key: 'totalCompradores', label: 'Compradores', foot: 'Perfiles de compra', icon: 'shopping-bag' },
   { key: 'totalVendedores', label: 'Vendedores', foot: 'Perfiles de venta', icon: 'store' },
-  { key: 'enRevision', label: 'En revisión', foot: 'Pendientes de resolución', icon: 'scan-search' }
+  { key: 'enRevision', label: 'Espera de pago', foot: 'Pendientes de pago', icon: 'scan-search' }
 ];
 
 export function renderKpiCards(data = {}) {
@@ -18,9 +18,9 @@ export function renderStatusProgress(data = {}) {
   const total = Number(data.total || 0);
   const rows = [
     ['Aprobadas', Number(data.aprobados || 0), 'APROBADO'],
-    ['En revisión', Number(data.enRevision || 0), 'EN_REVISION'],
-    ['Rechazadas', Number(data.rechazados || 0), 'RECHAZADO'],
-    ['Enviadas', Number(data.enviados || 0), 'ENVIADO']
+    ['Espera de pago', Number(data.enRevision || 0), 'ESPERA_PAGO'],
+    ['Negadas', Number(data.rechazados || 0), 'NEGADO'],
+    ['Recibidas', Number(data.enviados || 0), 'RECIBIDO']
   ];
   return rows.map(([label, value]) => {
     const width = total > 0 ? Math.min(100, value / total * 100) : 0;

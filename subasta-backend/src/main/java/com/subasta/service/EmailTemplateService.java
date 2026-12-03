@@ -16,7 +16,10 @@ import java.util.Map;
 @Service
 public class EmailTemplateService {
 
+    public static final String TEMPLATE_RECIBIDO = "RECIBIDO";
+    public static final String TEMPLATE_ESPERA_PAGO = "ESPERA_PAGO";
     public static final String TEMPLATE_APROBACION = "APROBACION";
+    public static final String TEMPLATE_NEGADO = "NEGADO";
     public static final String TEMPLATE_OBSERVACION_DOCUMENTO = "OBSERVACION_DOCUMENTO";
     public static final String TEMPLATE_RECHAZO_DIRECTO = "RECHAZO_DIRECTO";
 

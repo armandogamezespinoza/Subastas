@@ -99,7 +99,7 @@ public class OnboardingService {
         nuevo.setPassword(passwordEncoder.encode(effectivePassword));
         nuevo.setRol(rol);
         nuevo.setActivo(false);
-        nuevo.setEstatus("ENVIADO");
+        nuevo.setEstatus("RECIBIDO");
         nuevo.setFechaCreacion(LocalDateTime.now());
         return nuevo;
     }
@@ -137,7 +137,7 @@ public class OnboardingService {
         comprador.setColonia(dto.getColonia());
         comprador.setCiudad(dto.getCiudad());
         comprador.setEstado(dto.getEstado());
-        comprador.setEstatus("ENVIADO");
+        comprador.setEstatus("RECIBIDO");
         comprador.setFechaCreacion(LocalDateTime.now());
         comprador.setFechaActualizacion(LocalDateTime.now());
 
@@ -208,7 +208,7 @@ public class OnboardingService {
         vendedor.setEstado(dto.getEstado());
         vendedor.setPais(dto.getPais() != null ? dto.getPais() : "México");
         vendedor.setDomicilioOperacion(dto.getDomicilioOperacion());
-        vendedor.setEstatus("ENVIADO");
+        vendedor.setEstatus("RECIBIDO");
         vendedor.setFechaCreacion(LocalDateTime.now());
         vendedor.setFechaActualizacion(LocalDateTime.now());
 

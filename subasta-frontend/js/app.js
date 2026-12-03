@@ -323,9 +323,9 @@ export function syncKpisFromRequests(requests = state.requests, doc = document) 
     totalCompradores: buyers.length,
     totalVendedores: sellers.length,
     aprobados: requests.filter(r => r.estatus === 'APROBADO').length,
-    rechazados: requests.filter(r => r.estatus === 'RECHAZADO').length,
-    enRevision: requests.filter(r => r.estatus === 'EN_REVISION').length,
-    enviados: requests.filter(r => !r.estatus || r.estatus === 'ENVIADO').length
+    rechazados: requests.filter(r => r.estatus === 'NEGADO' || r.estatus === 'RECHAZADO').length,
+    enRevision: requests.filter(r => r.estatus === 'ESPERA_PAGO' || r.estatus === 'EN_REVISION').length,
+    enviados: requests.filter(r => !r.estatus || r.estatus === 'RECIBIDO' || r.estatus === 'ENVIADO').length
   };
   renderKpis(kpis, doc);
 }
@@ -479,6 +479,48 @@ export function renderDetail(detail, type, id, doc = document) {
     `;
   }).join('');
 
+  const folioLabel = detail.folio || `#${id}`;
+  const normalizeDetailStatus = (raw) => {
+    const s = (raw || '').toUpperCase();
+    if (s === 'ESPERA_PAGO' || s === 'EN_REVISION') return 'ESPERA_PAGO';
+    if (s === 'APROBADO') return 'APROBADO';
+    if (s === 'NEGADO' || s === 'RECHAZADO') return 'NEGADO';
+    return 'RECIBIDO';
+  };
+  const initialStatus = normalizeDetailStatus(detail.estatus);
+  const statusLabelsMap = {
+    RECIBIDO: 'Recibido',
+    ESPERA_PAGO: 'Espera de pago',
+    APROBADO: 'Aprobado',
+    NEGADO: 'Negado'
+  };
+  const getStatusEmailTemplate = (status) => {
+    switch (status) {
+      case 'ESPERA_PAGO':
+        return {
+          subject: `Confirmación de revisión y solicitud de pago — Folio ${folioLabel} — SUBASTA`,
+          body: `Hola ${name},\n\nConfirmamos que la revisión de tu solicitud con folio ${folioLabel} ha sido completada.\nPara continuar con la activación de tu cuenta, por favor realiza el pago correspondiente.`
+        };
+      case 'APROBADO':
+        return {
+          subject: `Solicitud aprobada — Folio ${folioLabel} — SUBASTA`,
+          body: `Hola ${name},\n\nHemos revisado tu documentación y es correcta.\nYa puedes iniciar sesión correctamente con tu cuenta en la plataforma SUBASTA.`
+        };
+      case 'NEGADO':
+        return {
+          subject: `Solicitud negada por problema con documentación — Folio ${folioLabel} — SUBASTA`,
+          body: `Hola ${name},\n\nLamentamos informarte que hay un problema con tu documentación, por lo que tu solicitud con folio ${folioLabel} fue negada.\nSi tienes dudas o deseas corregir tus documentos, puedes responder a este correo.`
+        };
+      case 'RECIBIDO':
+      default:
+        return {
+          subject: `Solicitud recibida — Folio ${folioLabel} — SUBASTA`,
+          body: `Hola ${name},\n\nHemos recibido tu solicitud con folio ${folioLabel} y tu documentación está siendo revisada por nuestro equipo.\nTe notificaremos por este medio en cuanto tengamos una actualización.`
+        };
+    }
+  };
+  const initialTemplate = getStatusEmailTemplate(initialStatus);
+
   const detailEl = $('#detailContent', doc);
   if (!detailEl) return;
   detailEl.innerHTML = `
@@ -486,9 +528,9 @@ export function renderDetail(detail, type, id, doc = document) {
       <div>
         <div class="eyebrow dark">DETALLE DE SOLICITUD</div>
         <h2 id="detailTitle">${escapeHtml(name)}<span class="lime-period">.</span></h2>
-        <div class="detail-meta">${escapeHtml(detail.folio || `Solicitud #${id}`)} · ${type === 'VENDEDOR' ? 'Vendedor' : 'Comprador'}</div>
+        <div class="detail-meta">${escapeHtml(folioLabel)} · ${type === 'VENDEDOR' ? 'Vendedor' : 'Comprador'}</div>
       </div>
-      <span class="status-pill status-${escapeHtml(detail.estatus || 'NO_RECIBIDO')}">${escapeHtml(({ ENVIADO: 'No recibido', NO_RECIBIDO: 'No recibido', RECIBIDO: 'Recibido', EN_REVISION: 'En revisión', APROBADO: 'Aprobado', NEGADO: 'Negado', RECHAZADO: 'Negado' })[detail.estatus] || 'No recibido')}</span>
+      <span class="status-pill status-${escapeHtml(initialStatus)}">${escapeHtml(statusLabelsMap[initialStatus] || 'Recibido')}</span>
     </div>
     <div class="detail-info-grid">${entries.map(([label, value]) => `<div class="detail-info"><small>${escapeHtml(label)}</small><strong>${escapeHtml(value ?? '—')}</strong></div>`).join('')}</div>
     
@@ -499,30 +541,24 @@ export function renderDetail(detail, type, id, doc = document) {
 
     <div class="detail-actions-card mt-4 pt-4 border-t border-[var(--border-card)]">
       <div class="eyebrow dark mb-2">CAMBIAR ESTATUS DE SOLICITUD</div>
-      <p id="dropdownStatusHelp" class="status-dropdown-help text-xs text-[var(--text-secondary)] mb-3 leading-relaxed">
-        Menú desplegable para cambiar el estatus de la solicitud.
-        Menú desplegable por default aparece como no recibido, se puede cambiar a recibido para activar la cuenta.
-      </p>
       <div class="detail-actions flex items-center gap-2">
         <select id="newStatus" aria-label="Nuevo estado" class="flex-1">
-          <option value="NO_RECIBIDO" ${(!detail.estatus || detail.estatus === 'NO_RECIBIDO' || detail.estatus === 'ENVIADO') ? 'selected' : ''}>No recibido</option>
-          <option value="RECIBIDO" ${detail.estatus === 'RECIBIDO' ? 'selected' : ''}>Recibido</option>
-          <option value="EN_REVISION" ${detail.estatus === 'EN_REVISION' ? 'selected' : ''}>En revisión</option>
-          <option value="APROBADO" ${detail.estatus === 'APROBADO' ? 'selected' : ''}>Aprobado</option>
-          <option value="NEGADO" ${(detail.estatus === 'NEGADO' || detail.estatus === 'RECHAZADO') ? 'selected' : ''}>Negado</option>
+          <option value="RECIBIDO" ${initialStatus === 'RECIBIDO' ? 'selected' : ''}>Recibido</option>
+          <option value="ESPERA_PAGO" ${initialStatus === 'ESPERA_PAGO' ? 'selected' : ''}>Espera de pago</option>
+          <option value="APROBADO" ${initialStatus === 'APROBADO' ? 'selected' : ''}>Aprobado</option>
+          <option value="NEGADO" ${initialStatus === 'NEGADO' ? 'selected' : ''}>Negado</option>
         </select>
-        <input id="statusReason" placeholder="Motivo (opcional)" class="flex-1">
         <button class="btn btn-lime flex-shrink-0" id="saveStatus">Guardar estado <i data-lucide="check"></i></button>
       </div>
-      <div id="emailNotificationBox" class="${detail.estatus === 'EN_REVISION' ? '' : 'hidden'} mt-3 p-3 rounded-xl border border-[var(--border-card)] bg-[#101318]">
+      <div id="emailNotificationBox" class="mt-3 p-3 rounded-xl border border-[var(--border-card)] bg-[#101318]">
         <div class="eyebrow dark mb-2">NOTIFICACIÓN POR CORREO (EDITABLE)</div>
         <label class="field mb-2">
           <span>Asunto</span>
-          <input id="emailSubject" type="text" value="${escapeHtml(detail.estatus === 'EN_REVISION' ? 'Tu solicitud está en revisión — SUBASTA' : '')}" placeholder="Asunto del correo">
+          <input id="emailSubject" type="text" value="${escapeHtml(initialTemplate.subject)}" placeholder="Asunto del correo">
         </label>
         <label class="field">
           <span>Mensaje</span>
-          <textarea id="emailBody" rows="4" class="w-full rounded-lg p-2 text-xs bg-[#16191E] border border-[var(--border-card)] text-white" placeholder="Cuerpo del mensaje">${escapeHtml(detail.estatus === 'EN_REVISION' ? `Hola ${name},\n\nHemos recibido tu solicitud con folio ${detail.folio || `#${id}`} y actualmente se encuentra en revisión por nuestro equipo.\nTe notificaremos por este medio en cuanto tengamos una actualización.` : '')}</textarea>
+          <textarea id="emailBody" rows="4" class="w-full rounded-lg p-2 text-xs bg-[#16191E] border border-[var(--border-card)] text-white" placeholder="Cuerpo del mensaje">${escapeHtml(initialTemplate.body)}</textarea>
         </label>
       </div>
 
@@ -547,17 +583,10 @@ export function renderDetail(detail, type, id, doc = document) {
     const subjectEl = $('#emailSubject', doc);
     const bodyEl = $('#emailBody', doc);
     if (!box) return;
-    if (e.target.value === 'EN_REVISION') {
-      box.classList.remove('hidden');
-      if (subjectEl && !subjectEl.value.trim()) {
-        subjectEl.value = 'Tu solicitud está en revisión — SUBASTA';
-      }
-      if (bodyEl && !bodyEl.value.trim()) {
-        bodyEl.value = `Hola ${name},\n\nHemos recibido tu solicitud con folio ${detail.folio || `#${id}`} y actualmente se encuentra en revisión por nuestro equipo.\nTe notificaremos por este medio en cuanto tengamos una actualización.`;
-      }
-    } else {
-      box.classList.add('hidden');
-    }
+    box.classList.remove('hidden');
+    const tpl = getStatusEmailTemplate(e.target.value);
+    if (subjectEl) subjectEl.value = tpl.subject;
+    if (bodyEl) bodyEl.value = tpl.body;
   });
 
   $('#saveRolUsuario', doc)?.addEventListener('click', async () => {
@@ -768,7 +797,6 @@ export function openUserProfile(doc = document) {
   const folioEl = $('#profileUserFolio', doc);
   const statusEl = $('#profileUserStatus', doc);
   const avatarLarge = $('#profileAvatarLarge', doc);
-  const capabilitiesEl = $('#profileRoleCapabilities', doc);
 
   if (nameEl) nameEl.textContent = user.nombre || user.razonSocial || 'Usuario';
   if (emailEl) emailEl.textContent = user.email || '';
@@ -781,20 +809,6 @@ export function openUserProfile(doc = document) {
   if (avatarLarge) {
     const initial = (user.nombre || user.email || 'U').charAt(0).toUpperCase();
     avatarLarge.textContent = initial;
-  }
-
-  if (capabilitiesEl) {
-    const perms = ROLE_PERMISSIONS[normalizedRole];
-    if (perms && perms.capabilities) {
-      capabilitiesEl.textContent = perms.capabilities.join(' · ');
-    } else {
-      capabilitiesEl.textContent = 'Acceso estándar a la plataforma.';
-    }
-  }
-
-  const principleEl = $('#profileDesignPrinciple', doc);
-  if (principleEl) {
-    principleEl.textContent = 'La plataforma nunca actúa a nombre de un tercero con datos sin verificar';
   }
 
   showModal('userProfileModal', doc);
@@ -1185,13 +1199,12 @@ export function toggleNavDrawer(doc = document) {
 
 export async function updateRequestStatus(type, id) {
   const status = $('#newStatus')?.value;
-  const reason = $('#statusReason')?.value.trim();
   const asunto = $('#emailSubject')?.value.trim() || '';
   const mensaje = $('#emailBody')?.value.trim() || '';
   const button = $('#saveStatus');
   if (button) setLoading(button, true, 'Guardando...');
   try {
-    await revisionApi.updateStatus(type, id, status, reason, asunto, mensaje);
+    await revisionApi.updateStatus(type, id, status, '', asunto, mensaje);
     toast('El estado de la solicitud se actualizó correctamente.');
     hideModal('detailModal');
     await Promise.all([loadDashboard({ quiet: true }), loadRequests({ quiet: true })]);

@@ -1,11 +1,12 @@
 const statusLabels = {
-  NO_RECIBIDO: 'No recibido',
   RECIBIDO: 'Recibido',
-  ENVIADO: 'Enviado',
-  EN_REVISION: 'En revisión',
+  ESPERA_PAGO: 'Espera de pago',
   APROBADO: 'Aprobado',
-  RECHAZADO: 'Rechazado',
-  NEGADO: 'Negado'
+  NEGADO: 'Negado',
+  ENVIADO: 'Recibido',
+  NO_RECIBIDO: 'Recibido',
+  EN_REVISION: 'Espera de pago',
+  RECHAZADO: 'Negado'
 };
 
 export function paginateRequests(requests = [], page = 1, pageSize = 10) {
@@ -69,7 +70,7 @@ export function filterRequests(requests, search = '') {
 function initials(name = '') {
   return String(name).trim().split(/\s+/).slice(0, 2).map(word => word[0] || '').join('').toUpperCase() || 'S';
 }
-function safeStatus(status = '') { return /^[A-Z_]+$/.test(status) ? status : 'ENVIADO'; }
+function safeStatus(status = '') { return /^[A-Z_]+$/.test(status) ? status : 'RECIBIDO'; }
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 }

@@ -24,12 +24,33 @@ public class EmailTemplateInitializer implements CommandLineRunner {
     public void run(String... args) {
         List<EmailTemplate> defaults = List.of(
                 new EmailTemplate(
+                        EmailTemplateService.TEMPLATE_RECIBIDO,
+                        "Solicitud recibida",
+                        "Solicitud recibida — Folio {folio} — SUBASTA",
+                        "Hola {nombreCliente}.\n\n"
+                                + "Hemos recibido tu solicitud con folio {folio} y tu documentación está siendo revisada por nuestro equipo.\n"
+                                + "Te notificaremos por este medio en cuanto tengamos una actualización."),
+                new EmailTemplate(
+                        EmailTemplateService.TEMPLATE_ESPERA_PAGO,
+                        "Espera de pago",
+                        "Confirmación de revisión y solicitud de pago — Folio {folio} — SUBASTA",
+                        "Hola {nombreCliente}.\n\n"
+                                + "Confirmamos que la revisión de tu solicitud con folio {folio} ha sido completada.\n"
+                                + "Para continuar con la activación de tu cuenta, por favor realiza el pago correspondiente."),
+                new EmailTemplate(
                         EmailTemplateService.TEMPLATE_APROBACION,
                         "Aprobación de solicitud",
                         "Solicitud aprobada — Folio {folio} — SUBASTA",
                         "Hemos revisado tu documentación y es correcta.\n\n"
                                 + "Ya puedes iniciar sesión con tu cuenta.\n\n"
                                 + "Te esperamos.\n\n"),
+                new EmailTemplate(
+                        EmailTemplateService.TEMPLATE_NEGADO,
+                        "Solicitud negada",
+                        "Solicitud negada por problema con documentación — Folio {folio} — SUBASTA",
+                        "Hola {nombreCliente}.\n\n"
+                                + "Lamentamos informarte que hay un problema con tu documentación, por lo que tu solicitud con folio {folio} fue negada.\n"
+                                + "Si tienes dudas o comentarios, puedes responder a este correo o comunicarte al {telefonoContacto}"),
                 new EmailTemplate(
                         EmailTemplateService.TEMPLATE_OBSERVACION_DOCUMENTO,
                         "Inconveniente con documentación",

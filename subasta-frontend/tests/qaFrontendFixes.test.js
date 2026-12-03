@@ -159,7 +159,7 @@ describe('QA Frontend Fixes (TDD)', () => {
       email: `u${idx + 1}@subasta.mx`,
       tipo: idx % 2 === 0 ? 'COMPRADOR' : 'VENDEDOR',
       tipoPersona: idx % 2 === 0 ? 'FISICA' : 'MORAL',
-      estatus: idx === 0 ? 'RECIBIDO' : 'ENVIADO',
+      estatus: idx === 0 ? 'ESPERA_PAGO' : 'RECIBIDO',
       totalDocumentos: 3
     }));
 
@@ -170,12 +170,13 @@ describe('QA Frontend Fixes (TDD)', () => {
     const html = renderRequestsTable(page1.items, { page: 1, totalPages: 3, totalItems: 12 });
     expect(html).toContain('Persona Física');
     expect(html).toContain('Persona Moral');
+    expect(html).toContain('Espera de pago');
     expect(html).toContain('Recibido');
     expect(html).not.toContain('Sin estado');
     expect(html).toContain('data-page="2"');
   });
 
-  it('QA-FE-8: Review detail allows editing email subject and body for EN_REVISION and passes them to updateStatus', async () => {
+  it('QA-FE-8: Review detail shows editable email template for all 4 statuses and passes them to updateStatus', async () => {
     const { renderDetail, updateRequestStatus } = await import('../js/app.js');
 
     const detail = {
@@ -194,17 +195,26 @@ describe('QA Frontend Fixes (TDD)', () => {
     renderDetail(detail, 'COMPRADOR', 10, document);
 
     const statusSelect = document.querySelector('#newStatus');
+    const emailBox = document.querySelector('#emailNotificationBox');
     const subjectInput = document.querySelector('#emailSubject');
     const bodyInput = document.querySelector('#emailBody');
+    expect(document.querySelector('#statusReason')).toBeNull();
+    expect(emailBox.classList.contains('hidden')).toBe(false);
     expect(subjectInput).not.toBeNull();
     expect(bodyInput).not.toBeNull();
-
-    statusSelect.value = 'EN_REVISION';
-    statusSelect.dispatchEvent(new window.Event('change'));
-
     expect(subjectInput.value).not.toBe('');
     expect(bodyInput.value).not.toBe('');
 
+    for (const st of ['ESPERA_PAGO', 'APROBADO', 'NEGADO', 'RECIBIDO']) {
+      statusSelect.value = st;
+      statusSelect.dispatchEvent(new window.Event('change'));
+      expect(emailBox.classList.contains('hidden')).toBe(false);
+      expect(subjectInput.value.trim()).not.toBe('');
+      expect(bodyInput.value.trim()).not.toBe('');
+    }
+
+    statusSelect.value = 'ESPERA_PAGO';
+    statusSelect.dispatchEvent(new window.Event('change'));
     subjectInput.value = 'Asunto editado por admin';
     bodyInput.value = 'Mensaje editado en navegador';
 
@@ -212,7 +222,7 @@ describe('QA Frontend Fixes (TDD)', () => {
       ok: true,
       status: 200,
       headers: { get: () => 'application/json' },
-      json: async () => ({ success: true, estatus: 'EN_REVISION' })
+      json: async () => ({ success: true, estatus: 'ESPERA_PAGO' })
     });
     global.fetch = fetchSpy;
 
@@ -221,9 +231,20 @@ describe('QA Frontend Fixes (TDD)', () => {
     const putCall = fetchSpy.mock.calls.find(c => c[0].includes('/estatus'));
     expect(putCall).toBeDefined();
     const sentBody = JSON.parse(putCall[1].body);
-    expect(sentBody.estatus).toBe('EN_REVISION');
+    expect(sentBody.estatus).toBe('ESPERA_PAGO');
     expect(sentBody.asunto).toBe('Asunto editado por admin');
     expect(sentBody.mensaje).toBe('Mensaje editado en navegador');
+  });
+
+  it('QA-FE-11: UI cleanup removes Plataforma activa, Capacidades del rol, and Principio de diseño', () => {
+    const drawer = document.querySelector('#navDrawer');
+    expect(drawer.textContent).not.toContain('Plataforma activa');
+
+    const profileModal = document.querySelector('#userProfileModal');
+    expect(profileModal.textContent).not.toContain('CAPACIDADES DEL ROL');
+    expect(profileModal.textContent).not.toContain('PRINCIPIO DE DISEÑO');
+    expect(document.querySelector('#profileRoleCapabilities')).toBeNull();
+    expect(document.querySelector('#profileDesignPrinciple')).toBeNull();
   });
 
   it('QA-FE-9: OTP login blocks session creation when backend returns pendingApproval: true', async () => {
@@ -308,5 +329,12 @@ describe('QA Frontend Fixes (TDD)', () => {
 
     await forgotStep3Submit(new window.Event('submit', { cancelable: true }));
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('QA-FE-12: styles.css keeps light --text-primary (#F8FAFC) without dark override in :root', () => {
+    const css = fs.readFileSync(path.resolve(__dirname, '../css/styles.css'), 'utf-8');
+    const matches = css.match(/--text-primary\s*:\s*[^;]+;/g) || [];
+    expect(matches).toHaveLength(1);
+    expect(matches[0]).toContain('#F8FAFC');
   });
 });

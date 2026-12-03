@@ -85,7 +85,7 @@ describe('RBAC, System Roles & User Session Suite (TDD)', () => {
     expect(ROLE_PERMISSIONS['RESGUARDO_CIUDAD'].capabilities).toContain('Coordinar entrega');
   });
 
-  it('4. User profile modal should display role capabilities and design principle', async () => {
+  it('4. User profile modal should display user info without role capabilities or design principle', async () => {
     const { openUserProfile, state } = await import('../js/app.js');
 
     state.user = {
@@ -97,13 +97,10 @@ describe('RBAC, System Roles & User Session Suite (TDD)', () => {
 
     openUserProfile(document);
 
-    const capabilitiesEl = document.querySelector('#profileRoleCapabilities');
-    expect(capabilitiesEl).not.toBeNull();
-    expect(capabilitiesEl.textContent).toContain('Revisa las altas de compradores y vendedores');
-
-    const principleEl = document.querySelector('#profileDesignPrinciple');
-    expect(principleEl).not.toBeNull();
-    expect(principleEl.textContent).toContain('La plataforma nunca actúa a nombre de un tercero con datos sin verificar');
+    expect(document.querySelector('#profileUserName').textContent).toBe('Elena Controler');
+    expect(document.querySelector('#profileUserEmail').textContent).toBe('elena@subasta.mx');
+    expect(document.querySelector('#profileRoleCapabilities')).toBeNull();
+    expect(document.querySelector('#profileDesignPrinciple')).toBeNull();
   });
 
   it('5. RBAC Route Guard: Only CONTROLER and ADMINISTRADOR can access #/solicitudes', async () => {

@@ -128,14 +128,26 @@ class AuthAndRevisionFlowTests {
         comprador.setColonia("Centro");
         comprador.setCalle("Av Álvaro Obregón 100");
         comprador.setUsuarioId(savedUser.getId());
-        comprador.setEstatus("NO_RECIBIDO");
+        comprador.setEstatus("RECIBIDO");
         Comprador savedComprador = compradorRepository.save(comprador);
 
         // Access token for APROBADOR
         String token = jwtService.createAccessToken("admin@subasta.mx", "APROBADOR");
 
-        // Change status to RECIBIDO
-        Map<String, String> updateReq = Map.of("estatus", "RECIBIDO");
+        // Change status to ESPERA_PAGO -> account remains inactive
+        mockMvc.perform(put("/api/v1/revision/solicitudes/COMPRADOR/" + savedComprador.getId() + "/estatus")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("estatus", "ESPERA_PAGO"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.estatus").value("ESPERA_PAGO"));
+
+        Usuario afterPaymentWait = usuarioRepository.findById(savedUser.getId()).orElseThrow();
+        assertThat(afterPaymentWait.getActivo()).isFalse();
+
+        // Change status to APROBADO -> account becomes active
+        Map<String, String> updateReq = Map.of("estatus", "APROBADO");
 
         mockMvc.perform(put("/api/v1/revision/solicitudes/COMPRADOR/" + savedComprador.getId() + "/estatus")
                         .header("Authorization", "Bearer " + token)
@@ -143,7 +155,7 @@ class AuthAndRevisionFlowTests {
                         .content(objectMapper.writeValueAsString(updateReq)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.estatus").value("RECIBIDO"));
+                .andExpect(jsonPath("$.estatus").value("APROBADO"));
 
         // Verify account is now active
         Usuario reloadedUser = usuarioRepository.findById(savedUser.getId()).orElseThrow();

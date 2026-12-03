@@ -91,10 +91,6 @@
           Prox </div>
 
         <div class="nav-drawer-footer">
-          <div class="flex items-center gap-2 text-xs text-[var(--text-secondary)]">
-            <span class="status-dot"></span>
-            <span>Plataforma activa</span>
-          </div>
         </div>
       </aside>
 
@@ -434,12 +430,13 @@
           <div class="grid grid-cols-2 md:grid-cols-4 gap-2">
             <div
               class="state-item flex items-center gap-2 text-xs py-2 px-3 rounded-lg bg-[#101318] border border-[var(--border-card)]"
-              data-status="EN_REVISION"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> <strong>En
-                revisión</strong></div>
-            <div
-              class="state-item flex items-center gap-2 text-xs py-2 px-3 rounded-lg bg-[#101318] border border-[var(--border-card)]"
               data-status="RECIBIDO"><span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
               <strong>Recibido</strong>
+            </div>
+            <div
+              class="state-item flex items-center gap-2 text-xs py-2 px-3 rounded-lg bg-[#101318] border border-[var(--border-card)]"
+              data-status="ESPERA_PAGO"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+              <strong>Espera de pago</strong>
             </div>
             <div
               class="state-item flex items-center gap-2 text-xs py-2 px-3 rounded-lg bg-[#101318] border border-[var(--border-card)]"
@@ -466,10 +463,10 @@
                 <option value="VENDEDOR">Vendedores</option>
               </select><select id="statusFilter" aria-label="Filtrar por estado">
                 <option value="">Todos los estados</option>
-                <option value="ENVIADO">Enviado</option>
-                <option value="EN_REVISION">En revisión</option>
+                <option value="RECIBIDO">Recibido</option>
+                <option value="ESPERA_PAGO">Espera de pago</option>
                 <option value="APROBADO">Aprobado</option>
-                <option value="RECHAZADO">Rechazado</option>
+                <option value="NEGADO">Negado</option>
               </select></div>
           </div>
           <div id="requestsTable"></div>
@@ -615,20 +612,6 @@
           <small
             style="display: block; font-size: 9px; color: var(--text-secondary); margin-bottom: 4px;">SEGURIDAD</small>
           <span style="font-size: 10px; color: var(--status-success); font-weight: 600;">Verificado ✓</span>
-        </div>
-        <div class="profile-detail-item"
-          style="grid-column: span 2; background: #101318; border: 1px solid var(--border-card); padding: 12px; border-radius: 10px;">
-          <small style="display: block; font-size: 9px; color: var(--text-secondary); margin-bottom: 4px;">CAPACIDADES
-            DEL ROL</small>
-          <div id="profileRoleCapabilities" style="font-size: 11px; color: #FFFFFF; line-height: 1.4;">Acceso estándar a
-            la plataforma.</div>
-        </div>
-        <div class="profile-detail-item"
-          style="grid-column: span 2; background: #101318; border: 1px solid var(--border-card); padding: 12px; border-radius: 10px;">
-          <small style="display: block; font-size: 9px; color: var(--text-secondary); margin-bottom: 4px;">PRINCIPIO DE
-            DISEÑO</small>
-          <div id="profileDesignPrinciple" style="font-size: 10px; color: var(--text-secondary); line-height: 1.4;">La
-            plataforma nunca actúa a nombre de un tercero con datos sin verificar</div>
         </div>
       </div>
 

@@ -21,6 +21,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -69,14 +70,17 @@ class OnboardingAndRevisionTemplatesTests {
     @Test
     @DisplayName("Plantillas base se inicializan en BD y se exponen con variables de entorno")
     void templatesAreSeededAndExposed() throws Exception {
+        assertThat(emailTemplateRepository.findByCodigo(EmailTemplateService.TEMPLATE_RECIBIDO)).isPresent();
+        assertThat(emailTemplateRepository.findByCodigo(EmailTemplateService.TEMPLATE_ESPERA_PAGO)).isPresent();
         assertThat(emailTemplateRepository.findByCodigo(EmailTemplateService.TEMPLATE_APROBACION)).isPresent();
+        assertThat(emailTemplateRepository.findByCodigo(EmailTemplateService.TEMPLATE_NEGADO)).isPresent();
         assertThat(emailTemplateRepository.findByCodigo(EmailTemplateService.TEMPLATE_OBSERVACION_DOCUMENTO)).isPresent();
         assertThat(emailTemplateRepository.findByCodigo(EmailTemplateService.TEMPLATE_RECHAZO_DIRECTO)).isPresent();
 
         mockMvc.perform(get("/api/v1/revision/plantillas")
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.plantillas.length()").value(3))
+                .andExpect(jsonPath("$.plantillas.length()").value(6))
                 .andExpect(jsonPath("$.parametrosEntorno.numeroCuenta").value("012345678901234567"))
                 .andExpect(jsonPath("$.parametrosEntorno.telefonoContacto").value("6671234567"));
     }
@@ -243,6 +247,28 @@ class OnboardingAndRevisionTemplatesTests {
         mockMvc.perform(multipart("/api/v1/onboarding/buyer").file(datosPart))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("teléfono")));
+    }
+
+    @Test
+    @DisplayName("Plantillas base existen para los 4 estatus: RECIBIDO, ESPERA_PAGO, APROBACION y NEGADO")
+    void allFourStatusTemplatesExistAndRender() throws Exception {
+        for (String codigo : List.of("RECIBIDO", "ESPERA_PAGO", "APROBACION", "NEGADO")) {
+            Map<String, Object> req = Map.of(
+                    "codigo", codigo,
+                    "parametros", Map.of(
+                            "nombreCliente", "Ana López",
+                            "folio", "CMP-0100"
+                    )
+            );
+            mockMvc.perform(post("/api/v1/revision/plantillas/render")
+                            .header("Authorization", "Bearer " + adminToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(req)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.codigo").value(codigo))
+                    .andExpect(jsonPath("$.asunto").isNotEmpty())
+                    .andExpect(jsonPath("$.mensaje").isNotEmpty());
+        }
     }
 }
 

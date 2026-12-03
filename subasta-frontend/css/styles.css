@@ -24,7 +24,6 @@
 
   /* Mapeo de tokens heredados */
   --surface-editorial: #F6F7F5;
-  --text-primary: #141715;
   --accent-forest: #3B523E;
   --border-subtle: rgba(20,23,21,0.12);
   --pill-radius: 9999px;
@@ -244,7 +243,7 @@ button {
   border: 1px solid var(--border-subtle);
   border-radius: var(--pill-radius);
   background: var(--surface-editorial);
-  color: var(--text-primary);
+  color: #141715;
   font-size: 0.9rem;
 }
 .capsule-select:focus {
@@ -276,7 +275,7 @@ button {
   border: 1px solid var(--border-subtle);
   border-radius: var(--pill-radius);
   background: var(--surface-editorial);
-  color: var(--text-primary);
+  color: #141715;
   font-size: 0.9rem;
 }
 .capsule-select:focus {
@@ -1559,12 +1558,14 @@ button {
   background: currentColor;
 }
 
+.status-RECIBIDO,
 .status-ENVIADO {
-  background: #1B2028;
-  color: #94A3B8;
-  border: 1px solid var(--border-card);
+  background: rgba(59, 130, 246, 0.15);
+  color: #60A5FA;
+  border: 1px solid rgba(59, 130, 246, 0.3);
 }
 
+.status-ESPERA_PAGO,
 .status-EN_REVISION {
   background: rgba(245, 158, 11, 0.15);
   color: #F59E0B;
@@ -1577,6 +1578,7 @@ button {
   border: 1px solid rgba(16, 185, 129, 0.3);
 }
 
+.status-NEGADO,
 .status-RECHAZADO {
   background: rgba(239, 68, 68, 0.15);
   color: #EF4444;
