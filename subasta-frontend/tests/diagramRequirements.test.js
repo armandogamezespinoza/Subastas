@@ -184,12 +184,12 @@ describe('Diagram Requirements Specification (UX/UI & Business Rules)', () => {
       expect(refreshBtn.textContent.trim()).toContain('Refrescar');
     });
 
-    it('should have vertical list of 4 states: En revisión, Recibido, Aprobado, Negado', () => {
+    it('should have vertical list of 4 states: Recibido, Espera de pago, Aprobado, Negado', () => {
       const statesList = document.querySelector('#reviewStatesList, .review-states-vertical');
       expect(statesList).not.toBeNull();
       const statesText = statesList.textContent.replace(/\s+/g, ' ');
-      expect(statesText).toContain('En revisión');
       expect(statesText).toContain('Recibido');
+      expect(statesText).toContain('Espera de pago');
       expect(statesText).toContain('Aprobado');
       expect(statesText).toContain('Negado');
     });
@@ -210,7 +210,7 @@ describe('Diagram Requirements Specification (UX/UI & Business Rules)', () => {
         id: 1,
         folio: 'SOL-0001',
         tipo: 'COMPRADOR',
-        estatus: 'NO_RECIBIDO',
+        estatus: 'RECIBIDO',
         datos: {
           nombres: 'Roberto',
           apellidoPaterno: 'González',
@@ -244,22 +244,21 @@ describe('Diagram Requirements Specification (UX/UI & Business Rules)', () => {
       expect(detailContent.querySelector('.doc-preview-trigger, [data-preview-url]')).not.toBeNull();
       expect(detailContent.querySelector('a[download], [data-download-url]')).not.toBeNull();
 
-      // Dropdown description & business rule
-      const dropdownHelp = detailContent.querySelector('#dropdownStatusHelp, .status-dropdown-help');
-      expect(dropdownHelp).not.toBeNull();
-      expect(dropdownHelp.textContent.replace(/\s+/g, ' ')).toContain('Menú desplegable para cambiar el estatus de la solicitud');
-      expect(dropdownHelp.textContent.replace(/\s+/g, ' ')).toContain('Menú desplegable por default aparece como no recibido, se puede cambiar a recibido para activar la cuenta');
+      // Dropdown legend & motivo input must be removed
+      expect(detailContent.querySelector('#dropdownStatusHelp, .status-dropdown-help')).toBeNull();
+      expect(detailContent.querySelector('#statusReason')).toBeNull();
 
-      // Dropdown should contain "No recibido" as default
+      // Dropdown should contain the 4 statuses with "Recibido" as default
       const select = detailContent.querySelector('#newStatus');
       expect(select).not.toBeNull();
       const optionTexts = Array.from(select.options).map(o => o.text);
-      expect(optionTexts).toContain('No recibido');
-      expect(optionTexts).toContain('Recibido');
-      expect(optionTexts).toContain('En revisión');
-      expect(optionTexts).toContain('Aprobado');
-      expect(optionTexts).toContain('Negado');
-      expect(select.value).toBe('NO_RECIBIDO');
+      expect(optionTexts).toEqual(['Recibido', 'Espera de pago', 'Aprobado', 'Negado']);
+      expect(select.value).toBe('RECIBIDO');
+
+      // Email notification template box should be visible for all 4 statuses
+      const emailBox = detailContent.querySelector('#emailNotificationBox');
+      expect(emailBox).not.toBeNull();
+      expect(emailBox.classList.contains('hidden')).toBe(false);
     });
   });
 });

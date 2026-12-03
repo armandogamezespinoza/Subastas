@@ -71,21 +71,21 @@ public class RevisionController {
         long enviados = 0;
 
         for (Comprador c : compradores) {
-            String status = c.getEstatus() != null ? c.getEstatus() : "ENVIADO";
+            String status = c.getEstatus() != null ? c.getEstatus() : "RECIBIDO";
             switch (status) {
                 case "APROBADO" -> aprobados++;
-                case "RECHAZADO" -> rechazados++;
-                case "EN_REVISION" -> enRevision++;
+                case "NEGADO", "RECHAZADO" -> rechazados++;
+                case "ESPERA_PAGO", "EN_REVISION" -> enRevision++;
                 default -> enviados++;
             }
         }
 
         for (Vendedor v : vendedores) {
-            String status = v.getEstatus() != null ? v.getEstatus() : "ENVIADO";
+            String status = v.getEstatus() != null ? v.getEstatus() : "RECIBIDO";
             switch (status) {
                 case "APROBADO" -> aprobados++;
-                case "RECHAZADO" -> rechazados++;
-                case "EN_REVISION" -> enRevision++;
+                case "NEGADO", "RECHAZADO" -> rechazados++;
+                case "ESPERA_PAGO", "EN_REVISION" -> enRevision++;
                 default -> enviados++;
             }
         }
@@ -111,7 +111,7 @@ public class RevisionController {
 
         if (includeCompradores) {
             for (Comprador c : compradorRepository.findAll()) {
-                String cEstatus = c.getEstatus() != null ? c.getEstatus() : "ENVIADO";
+                String cEstatus = c.getEstatus() != null ? c.getEstatus() : "RECIBIDO";
                 if (estatus != null && !estatus.isBlank() && !estatus.equalsIgnoreCase(cEstatus)) {
                     continue;
                 }
@@ -140,7 +140,7 @@ public class RevisionController {
 
         if (includeVendedores) {
             for (Vendedor v : vendedorRepository.findAll()) {
-                String vEstatus = v.getEstatus() != null ? v.getEstatus() : "ENVIADO";
+                String vEstatus = v.getEstatus() != null ? v.getEstatus() : "RECIBIDO";
                 if (estatus != null && !estatus.isBlank() && !estatus.equalsIgnoreCase(vEstatus)) {
                     continue;
                 }
@@ -193,7 +193,7 @@ public class RevisionController {
             response.put("id", c.getId());
             response.put("folio", c.getFolio());
             response.put("tipo", "COMPRADOR");
-            response.put("estatus", c.getEstatus() != null ? c.getEstatus() : "ENVIADO");
+            response.put("estatus", c.getEstatus() != null ? c.getEstatus() : "RECIBIDO");
             response.put("fechaCreacion", c.getFechaCreacion());
             response.put("datos", c);
         } else if ("VENDEDOR".equals(normalizedTipo)) {
@@ -205,7 +205,7 @@ public class RevisionController {
             response.put("id", v.getId());
             response.put("folio", v.getFolio());
             response.put("tipo", "VENDEDOR");
-            response.put("estatus", v.getEstatus() != null ? v.getEstatus() : "ENVIADO");
+            response.put("estatus", v.getEstatus() != null ? v.getEstatus() : "RECIBIDO");
             response.put("fechaCreacion", v.getFechaCreacion());
             response.put("datos", v);
         } else {
@@ -315,9 +315,12 @@ public class RevisionController {
         }
         usuarioRepository.findById(usuarioId).ifPresent(u -> {
             u.setEstatus(nuevoEstatus);
-            if ("RECIBIDO".equalsIgnoreCase(nuevoEstatus) || "APROBADO".equalsIgnoreCase(nuevoEstatus)) {
+            if ("APROBADO".equalsIgnoreCase(nuevoEstatus)) {
                 u.setActivo(true);
-            } else if ("NEGADO".equalsIgnoreCase(nuevoEstatus) || "RECHAZADO".equalsIgnoreCase(nuevoEstatus)) {
+            } else if ("RECIBIDO".equalsIgnoreCase(nuevoEstatus)
+                    || "ESPERA_PAGO".equalsIgnoreCase(nuevoEstatus)
+                    || "NEGADO".equalsIgnoreCase(nuevoEstatus)
+                    || "RECHAZADO".equalsIgnoreCase(nuevoEstatus)) {
                 u.setActivo(false);
             }
             usuarioRepository.save(u);
@@ -347,9 +350,15 @@ public class RevisionController {
         params.putIfAbsent("folio", folio != null ? folio : "");
 
         if (templateCode == null || templateCode.isBlank()) {
-            if ("APROBADO".equalsIgnoreCase(nuevoEstatus)) {
+            if ("RECIBIDO".equalsIgnoreCase(nuevoEstatus)) {
+                templateCode = EmailTemplateService.TEMPLATE_RECIBIDO;
+            } else if ("ESPERA_PAGO".equalsIgnoreCase(nuevoEstatus)) {
+                templateCode = EmailTemplateService.TEMPLATE_ESPERA_PAGO;
+            } else if ("APROBADO".equalsIgnoreCase(nuevoEstatus)) {
                 templateCode = EmailTemplateService.TEMPLATE_APROBACION;
-            } else if ("RECHAZADO".equalsIgnoreCase(nuevoEstatus) || "NEGADO".equalsIgnoreCase(nuevoEstatus)) {
+            } else if ("NEGADO".equalsIgnoreCase(nuevoEstatus)) {
+                templateCode = EmailTemplateService.TEMPLATE_NEGADO;
+            } else if ("RECHAZADO".equalsIgnoreCase(nuevoEstatus)) {
                 templateCode = EmailTemplateService.TEMPLATE_RECHAZO_DIRECTO;
             }
         }

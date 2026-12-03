@@ -23,6 +23,10 @@
   --duration-normal: 260ms;
 
   /* Mapeo de tokens heredados */
+  --surface-editorial: #F6F7F5;
+  --accent-forest: #3B523E;
+  --border-subtle: rgba(20,23,21,0.12);
+  --pill-radius: 9999px;
   --ink: #F8FAFC;
   --muted: #94A3B8;
   --line: #1E2638;
@@ -198,6 +202,86 @@ button {
 }
 
 .drawer-close-btn svg {
+  width: 24px;
+  height: 24px;
+}
+
+/* Utility: Pill buttons */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--pill-radius);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-smooth), color var(--duration-fast) var(--ease-smooth);
+}
+.pill--solid {
+  background: var(--accent-forest);
+  color: #fff;
+  border: 1px solid transparent;
+}
+.pill--solid:hover {
+  background: shade(var(--accent-forest), 10%);
+}
+.pill--outline {
+  background: transparent;
+  color: var(--accent-forest);
+  border: 1px solid var(--accent-forest);
+}
+.pill--outline:hover {
+  background: var(--accent-forest);
+  color: #fff;
+}
+
+/* Utility: capsule select */
+.capsule-select {
+  appearance: none;
+  padding: 0.4rem 1.2rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--pill-radius);
+  background: var(--surface-editorial);
+  color: #141715;
+  font-size: 0.9rem;
+}
+.capsule-select:focus {
+  outline: 2px solid var(--accent-forest);
+}
+
+/* Error message styling */
+.error-msg {
+  color: var(--cta-urgent);
+  font-size: 0.85rem;
+  margin-top: 0.25rem;
+}
+
+/* Login rejection alert */
+.alert {
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius);
+  margin-bottom: 1rem;
+  border: 1px solid var(--border-subtle);
+}
+.alert--error {
+  background: var(--accent-forest);
+  color: #fff;
+}
+
+.capsule-select {
+  appearance: none;
+  padding: 0.4rem 1.2rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--pill-radius);
+  background: var(--surface-editorial);
+  color: #141715;
+  font-size: 0.9rem;
+}
+.capsule-select:focus {
+  outline: 2px solid var(--accent-forest);
+}
+
   width: 17px;
   height: 17px;
 }
@@ -1474,12 +1558,14 @@ button {
   background: currentColor;
 }
 
+.status-RECIBIDO,
 .status-ENVIADO {
-  background: #1B2028;
-  color: #94A3B8;
-  border: 1px solid var(--border-card);
+  background: rgba(59, 130, 246, 0.15);
+  color: #60A5FA;
+  border: 1px solid rgba(59, 130, 246, 0.3);
 }
 
+.status-ESPERA_PAGO,
 .status-EN_REVISION {
   background: rgba(245, 158, 11, 0.15);
   color: #F59E0B;
@@ -1492,6 +1578,7 @@ button {
   border: 1px solid rgba(16, 185, 129, 0.3);
 }
 
+.status-NEGADO,
 .status-RECHAZADO {
   background: rgba(239, 68, 68, 0.15);
   color: #EF4444;

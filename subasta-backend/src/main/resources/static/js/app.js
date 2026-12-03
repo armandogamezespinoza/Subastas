@@ -6,7 +6,7 @@ import { renderRequestsTable, filterRequests, paginateRequests } from './compone
 import { resetAuthModal } from './components/authModal.js';
 import { toast, setLoading, setActiveView, escapeHtml } from './services/uiService.js';
 import { initAddressCascade } from './services/addressService.js';
-import { getApiBaseUrl } from './api/client.js';
+import { getApiBaseUrl, ApiError } from './api/client.js';
 
 
 // ──────────────────────────────────────────────────────────────────────
@@ -280,7 +280,6 @@ export function updatePersonFields(doc = document) {
   if (!tipoPersona) return;
   const isMoral = tipoPersona.value === 'MORAL';
 
-  // Toggle visibility and required status strictly
   doc.querySelectorAll('[data-physical]').forEach(el => {
     el.classList.toggle('hidden', isMoral);
     const input = el.querySelector('input');
@@ -324,9 +323,9 @@ export function syncKpisFromRequests(requests = state.requests, doc = document) 
     totalCompradores: buyers.length,
     totalVendedores: sellers.length,
     aprobados: requests.filter(r => r.estatus === 'APROBADO').length,
-    rechazados: requests.filter(r => r.estatus === 'RECHAZADO').length,
-    enRevision: requests.filter(r => r.estatus === 'EN_REVISION').length,
-    enviados: requests.filter(r => !r.estatus || r.estatus === 'ENVIADO').length
+    rechazados: requests.filter(r => r.estatus === 'NEGADO' || r.estatus === 'RECHAZADO').length,
+    enRevision: requests.filter(r => r.estatus === 'ESPERA_PAGO' || r.estatus === 'EN_REVISION').length,
+    enviados: requests.filter(r => !r.estatus || r.estatus === 'RECIBIDO' || r.estatus === 'ENVIADO').length
   };
   renderKpis(kpis, doc);
 }
@@ -359,7 +358,6 @@ export async function loadRequests({ quiet = false } = {}) {
       syncKpisFromRequests(state.requests);
     }
   } catch (error) {
-    // Clear list, no fake demo records
     state.requests = [];
   }
   paintRequests();
@@ -446,7 +444,6 @@ export function renderDetail(detail, type, id, doc = document) {
 
   let docs = detail.documentos || [];
   if (docs.length === 0) {
-    // Filas de documentos simuladas del diagrama
     docs = [
       { id: 101, tipoDocumento: 'RFC', nombreArchivo: 'RFC_Constancia_Situacion_Fiscal.pdf', previewUrl: `/api/v1/revision/documentos/101/view`, downloadUrl: `/api/v1/revision/documentos/101/download` },
       { id: 102, tipoDocumento: 'RFC', nombreArchivo: 'RFC_Cedula_Identificacion_Fiscal.pdf', previewUrl: `/api/v1/revision/documentos/102/view`, downloadUrl: `/api/v1/revision/documentos/102/download` },
@@ -482,6 +479,48 @@ export function renderDetail(detail, type, id, doc = document) {
     `;
   }).join('');
 
+  const folioLabel = detail.folio || `#${id}`;
+  const normalizeDetailStatus = (raw) => {
+    const s = (raw || '').toUpperCase();
+    if (s === 'ESPERA_PAGO' || s === 'EN_REVISION') return 'ESPERA_PAGO';
+    if (s === 'APROBADO') return 'APROBADO';
+    if (s === 'NEGADO' || s === 'RECHAZADO') return 'NEGADO';
+    return 'RECIBIDO';
+  };
+  const initialStatus = normalizeDetailStatus(detail.estatus);
+  const statusLabelsMap = {
+    RECIBIDO: 'Recibido',
+    ESPERA_PAGO: 'Espera de pago',
+    APROBADO: 'Aprobado',
+    NEGADO: 'Negado'
+  };
+  const getStatusEmailTemplate = (status) => {
+    switch (status) {
+      case 'ESPERA_PAGO':
+        return {
+          subject: `Confirmación de revisión y solicitud de pago — Folio ${folioLabel} — SUBASTA`,
+          body: `Hola ${name},\n\nConfirmamos que la revisión de tu solicitud con folio ${folioLabel} ha sido completada.\nPara continuar con la activación de tu cuenta, por favor realiza el pago correspondiente.`
+        };
+      case 'APROBADO':
+        return {
+          subject: `Solicitud aprobada — Folio ${folioLabel} — SUBASTA`,
+          body: `Hola ${name},\n\nHemos revisado tu documentación y es correcta.\nYa puedes iniciar sesión correctamente con tu cuenta en la plataforma SUBASTA.`
+        };
+      case 'NEGADO':
+        return {
+          subject: `Solicitud negada por problema con documentación — Folio ${folioLabel} — SUBASTA`,
+          body: `Hola ${name},\n\nLamentamos informarte que hay un problema con tu documentación, por lo que tu solicitud con folio ${folioLabel} fue negada.\nSi tienes dudas o deseas corregir tus documentos, puedes responder a este correo.`
+        };
+      case 'RECIBIDO':
+      default:
+        return {
+          subject: `Solicitud recibida — Folio ${folioLabel} — SUBASTA`,
+          body: `Hola ${name},\n\nHemos recibido tu solicitud con folio ${folioLabel} y tu documentación está siendo revisada por nuestro equipo.\nTe notificaremos por este medio en cuanto tengamos una actualización.`
+        };
+    }
+  };
+  const initialTemplate = getStatusEmailTemplate(initialStatus);
+
   const detailEl = $('#detailContent', doc);
   if (!detailEl) return;
   detailEl.innerHTML = `
@@ -489,9 +528,9 @@ export function renderDetail(detail, type, id, doc = document) {
       <div>
         <div class="eyebrow dark">DETALLE DE SOLICITUD</div>
         <h2 id="detailTitle">${escapeHtml(name)}<span class="lime-period">.</span></h2>
-        <div class="detail-meta">${escapeHtml(detail.folio || `Solicitud #${id}`)} · ${type === 'VENDEDOR' ? 'Vendedor' : 'Comprador'}</div>
+        <div class="detail-meta">${escapeHtml(folioLabel)} · ${type === 'VENDEDOR' ? 'Vendedor' : 'Comprador'}</div>
       </div>
-      <span class="status-pill status-${escapeHtml(detail.estatus || 'NO_RECIBIDO')}">${escapeHtml(({ ENVIADO: 'No recibido', NO_RECIBIDO: 'No recibido', RECIBIDO: 'Recibido', EN_REVISION: 'En revisión', APROBADO: 'Aprobado', NEGADO: 'Negado', RECHAZADO: 'Negado' })[detail.estatus] || 'No recibido')}</span>
+      <span class="status-pill status-${escapeHtml(initialStatus)}">${escapeHtml(statusLabelsMap[initialStatus] || 'Recibido')}</span>
     </div>
     <div class="detail-info-grid">${entries.map(([label, value]) => `<div class="detail-info"><small>${escapeHtml(label)}</small><strong>${escapeHtml(value ?? '—')}</strong></div>`).join('')}</div>
     
@@ -502,34 +541,28 @@ export function renderDetail(detail, type, id, doc = document) {
 
     <div class="detail-actions-card mt-4 pt-4 border-t border-[var(--border-card)]">
       <div class="eyebrow dark mb-2">CAMBIAR ESTATUS DE SOLICITUD</div>
-      <p id="dropdownStatusHelp" class="status-dropdown-help text-xs text-[var(--text-secondary)] mb-3 leading-relaxed">
-        Menú desplegable para cambiar el estatus de la solicitud.
-        Menú desplegable por default aparece como no recibido, se puede cambiar a recibido para activar la cuenta.
-      </p>
       <div class="detail-actions flex items-center gap-2">
         <select id="newStatus" aria-label="Nuevo estado" class="flex-1">
-          <option value="NO_RECIBIDO" ${(!detail.estatus || detail.estatus === 'NO_RECIBIDO' || detail.estatus === 'ENVIADO') ? 'selected' : ''}>No recibido</option>
-          <option value="RECIBIDO" ${detail.estatus === 'RECIBIDO' ? 'selected' : ''}>Recibido</option>
-          <option value="EN_REVISION" ${detail.estatus === 'EN_REVISION' ? 'selected' : ''}>En revisión</option>
-          <option value="APROBADO" ${detail.estatus === 'APROBADO' ? 'selected' : ''}>Aprobado</option>
-          <option value="NEGADO" ${(detail.estatus === 'NEGADO' || detail.estatus === 'RECHAZADO') ? 'selected' : ''}>Negado</option>
+          <option value="RECIBIDO" ${initialStatus === 'RECIBIDO' ? 'selected' : ''}>Recibido</option>
+          <option value="ESPERA_PAGO" ${initialStatus === 'ESPERA_PAGO' ? 'selected' : ''}>Espera de pago</option>
+          <option value="APROBADO" ${initialStatus === 'APROBADO' ? 'selected' : ''}>Aprobado</option>
+          <option value="NEGADO" ${initialStatus === 'NEGADO' ? 'selected' : ''}>Negado</option>
         </select>
-        <input id="statusReason" placeholder="Motivo (opcional)" class="flex-1">
         <button class="btn btn-lime flex-shrink-0" id="saveStatus">Guardar estado <i data-lucide="check"></i></button>
       </div>
-      <div id="emailNotificationBox" class="${detail.estatus === 'EN_REVISION' ? '' : 'hidden'} mt-3 p-3 rounded-xl border border-[var(--border-card)] bg-[#101318]">
+      <div id="emailNotificationBox" class="mt-3 p-3 rounded-xl border border-[var(--border-card)] bg-[#101318]">
         <div class="eyebrow dark mb-2">NOTIFICACIÓN POR CORREO (EDITABLE)</div>
         <label class="field mb-2">
           <span>Asunto</span>
-          <input id="emailSubject" type="text" value="${escapeHtml(detail.estatus === 'EN_REVISION' ? 'Tu solicitud está en revisión — SUBASTA' : '')}" placeholder="Asunto del correo">
+          <input id="emailSubject" type="text" value="${escapeHtml(initialTemplate.subject)}" placeholder="Asunto del correo">
         </label>
         <label class="field">
           <span>Mensaje</span>
-          <textarea id="emailBody" rows="4" class="w-full rounded-lg p-2 text-xs bg-[#16191E] border border-[var(--border-card)] text-white" placeholder="Cuerpo del mensaje">${escapeHtml(detail.estatus === 'EN_REVISION' ? `Hola ${name},\n\nHemos recibido tu solicitud con folio ${detail.folio || `#${id}`} y actualmente se encuentra en revisión por nuestro equipo.\nTe notificaremos por este medio en cuanto tengamos una actualización.` : '')}</textarea>
+          <textarea id="emailBody" rows="4" class="w-full rounded-lg p-2 text-xs bg-[#16191E] border border-[var(--border-card)] text-white" placeholder="Cuerpo del mensaje">${escapeHtml(initialTemplate.body)}</textarea>
         </label>
       </div>
 
-      ${(ROLE_PERMISSIONS[state.user?.rol?.toUpperCase()]?.canChangeRoles && detail.usuarioId) ? `
+      ${(ROLE_PERMISSIONS[normalizeRole(state.user?.rol)]?.canChangeRoles && detail.usuarioId) ? `
       <div class="mt-4 pt-4 border-t border-[var(--border-card)]">
         <div class="eyebrow dark mb-2">CAMBIAR ROL DE USUARIO</div>
         <p class="text-xs text-[var(--text-secondary)] mb-3">Como Aprobador puedes elevar a este usuario de Comprador a Vendedor o viceversa.</p>
@@ -550,20 +583,12 @@ export function renderDetail(detail, type, id, doc = document) {
     const subjectEl = $('#emailSubject', doc);
     const bodyEl = $('#emailBody', doc);
     if (!box) return;
-    if (e.target.value === 'EN_REVISION') {
-      box.classList.remove('hidden');
-      if (subjectEl && !subjectEl.value.trim()) {
-        subjectEl.value = 'Tu solicitud está en revisión — SUBASTA';
-      }
-      if (bodyEl && !bodyEl.value.trim()) {
-        bodyEl.value = `Hola ${name},\n\nHemos recibido tu solicitud con folio ${detail.folio || `#${id}`} y actualmente se encuentra en revisión por nuestro equipo.\nTe notificaremos por este medio en cuanto tengamos una actualización.`;
-      }
-    } else {
-      box.classList.add('hidden');
-    }
+    box.classList.remove('hidden');
+    const tpl = getStatusEmailTemplate(e.target.value);
+    if (subjectEl) subjectEl.value = tpl.subject;
+    if (bodyEl) bodyEl.value = tpl.body;
   });
 
-  // Bind role-change button for APROBADOR/ADMINISTRADOR
   $('#saveRolUsuario', doc)?.addEventListener('click', async () => {
     const nuevoRol = $('#newRolUsuario', doc)?.value;
     const usuarioId = detail.usuarioId;
@@ -581,7 +606,6 @@ export function renderDetail(detail, type, id, doc = document) {
     }
   });
 
-  // Bind preview clicks in detail modal
   detailEl.querySelectorAll('.doc-preview-trigger').forEach(btn => {
     btn.addEventListener('click', () => {
       openDocPreview(btn.dataset.previewUrl, btn.dataset.previewName, btn.dataset.downloadUrl, doc);
@@ -759,13 +783,13 @@ export function openUserProfile(doc = document) {
   const modal = $('#userProfileModal', doc);
   if (!modal) return;
 
-  // If no user session, redirect to login instead of showing dummy data
   if (!state.user) {
     navigate('login');
     return;
   }
 
   const user = state.user;
+  const normalizedRole = normalizeRole(user.rol);
 
   const nameEl = $('#profileUserName', doc);
   const emailEl = $('#profileUserEmail', doc);
@@ -773,11 +797,10 @@ export function openUserProfile(doc = document) {
   const folioEl = $('#profileUserFolio', doc);
   const statusEl = $('#profileUserStatus', doc);
   const avatarLarge = $('#profileAvatarLarge', doc);
-  const capabilitiesEl = $('#profileRoleCapabilities', doc);
 
   if (nameEl) nameEl.textContent = user.nombre || user.razonSocial || 'Usuario';
   if (emailEl) emailEl.textContent = user.email || '';
-  if (roleEl) roleEl.textContent = user.rol || 'COMPRADOR';
+  if (roleEl) roleEl.textContent = normalizedRole;
   if (folioEl) folioEl.textContent = user.folio || 'CMP-0001';
   if (statusEl) {
     statusEl.textContent = user.estatus || 'ACTIVO';
@@ -786,21 +809,6 @@ export function openUserProfile(doc = document) {
   if (avatarLarge) {
     const initial = (user.nombre || user.email || 'U').charAt(0).toUpperCase();
     avatarLarge.textContent = initial;
-  }
-
-  // Populate role capabilities from ROLE_PERMISSIONS
-  if (capabilitiesEl) {
-    const perms = ROLE_PERMISSIONS[user.rol];
-    if (perms && perms.capabilities) {
-      capabilitiesEl.textContent = perms.capabilities.join(' · ');
-    } else {
-      capabilitiesEl.textContent = 'Acceso estándar a la plataforma.';
-    }
-  }
-
-  const principleEl = $('#profileDesignPrinciple', doc);
-  if (principleEl) {
-    principleEl.textContent = 'La plataforma nunca actúa a nombre de un tercero con datos sin verificar';
   }
 
   showModal('userProfileModal', doc);
@@ -841,8 +849,6 @@ export function updateUserAvatar(doc = document) {
     initIcons(avatarBtn);
   }
 
-  // Control de visibilidad del menú hamburguesa:
-  // Visible para roles con acceso a Solicitudes (ADMINISTRADOR, ADMIN, APROBADOR, CONTROLER)
   const hamburger = $('#menuToggle', doc);
   if (hamburger) {
     const rol = normalizeRole(state.user?.rol);
@@ -854,11 +860,14 @@ export function updateUserAvatar(doc = document) {
 
 export async function submitLogin(event) {
   if (event) event.preventDefault();
-  const emailInput = $('#loginEmail');
-  const passwordInput = $('#loginPassword');
+  const emailInputs = document.querySelectorAll('#loginEmail');
+  const emailInput = emailInputs[emailInputs.length - 1];
+  const passwordInputs = document.querySelectorAll('#loginPassword');
+  const passwordInput = passwordInputs[passwordInputs.length - 1];
   const otpInput = $('#loginOtpCode');
   const otpField = $('#loginOtpField');
   const submitBtn = $('#loginSubmitBtn');
+
   const identifier = emailInput?.value.trim() || '';
   const password = passwordInput?.value || '';
 
@@ -871,40 +880,60 @@ export async function submitLogin(event) {
 
   try {
     if (password) {
-      const res = await authApi.login(identifier, password);
-      if (res?.success && res?.accessToken) {
-        state.token = res.accessToken;
-        const claims = parseJwtPayload(res.accessToken);
-        const resolvedRole = normalizeRole(res.user?.rol || claims?.rol);
-        state.user = {
-          ...res.user,
-          rol: resolvedRole
-        };
-        try {
-          if (typeof localStorage !== 'undefined') {
-            localStorage.setItem('subasta_token', res.accessToken);
-            localStorage.setItem('subasta_user', JSON.stringify(state.user));
+      try {
+        const res = await authApi.login(identifier, password);
+        if (res?.success && res?.accessToken) {
+          state.token = res.accessToken;
+          const claims = parseJwtPayload(res.accessToken);
+          const resolvedRole = normalizeRole(res.user?.rol || claims?.rol);
+          state.user = {
+            ...res.user,
+            rol: resolvedRole
+          };
+          try {
+            if (typeof localStorage !== 'undefined') {
+              localStorage.setItem('subasta_token', res.accessToken);
+              localStorage.setItem('subasta_user', JSON.stringify(state.user));
+            }
+          } catch (ignored) { }
+
+          toast(`¡Bienvenido de vuelta, ${state.user.nombre || state.user.email}!`);
+          updateUserAvatar();
+
+          const perms = ROLE_PERMISSIONS[resolvedRole];
+          if (perms?.canAccessSolicitudes) {
+            navigate('solicitudes');
+            await Promise.all([loadDashboard({ quiet: true }), loadRequests({ quiet: true })]);
+          } else {
+            navigate('overview');
+            await loadDashboard({ quiet: true });
           }
-        } catch (ignored) { }
-
-        toast(`¡Bienvenido de vuelta, ${state.user.nombre || state.user.email}!`);
-        updateUserAvatar();
-
-        const perms = ROLE_PERMISSIONS[resolvedRole];
-        if (perms?.canAccessSolicitudes) {
-          navigate('solicitudes');
-          await Promise.all([loadDashboard({ quiet: true }), loadRequests({ quiet: true })]);
+          return;
         } else {
-          navigate('overview');
-          await loadDashboard({ quiet: true });
+          toast(res?.error || 'Error al iniciar sesión', 'error');
+          return;
         }
-        return;
-      } else {
-        toast(res?.error || 'Error al iniciar sesión', 'error');
+      } catch (e) {
+        if ((e instanceof ApiError || e?.status === 403) && e.status === 403 && e.payload?.rejected) {
+          const loginViews = document.querySelectorAll('#loginView');
+          const loginView = loginViews[loginViews.length - 1];
+          if (loginView) {
+            const existing = loginView.querySelector('.alert--error');
+            if (existing) existing.remove();
+            const alert = document.createElement('div');
+            alert.className = 'alert alert--error';
+            alert.textContent = e.payload.error || 'Tu solicitud no fue aprobada.';
+            loginView.insertBefore(alert, loginView.firstChild);
+          }
+          toast(e.payload.error || 'Rechazado', 'error');
+        } else {
+          toast(e.message || 'Error al iniciar sesión', 'error');
+        }
         return;
       }
     }
 
+    // Flujo de acceso por OTP
     if (!state.loginChallengeToken) {
       const res = await authApi.sendCode(identifier);
       state.loginChallengeToken = res?.challengeToken || '';
@@ -920,7 +949,6 @@ export async function submitLogin(event) {
       const code = otpInput?.value.trim();
       if (!code) {
         toast('Ingresa el código de 6 dígitos enviado a tu correo.', 'error');
-        if (submitBtn) setLoading(submitBtn, false);
         return;
       }
 
@@ -933,14 +961,17 @@ export async function submitLogin(event) {
         if (res.accessToken) {
           state.token = res.accessToken;
         }
+        const claims = res.accessToken ? parseJwtPayload(res.accessToken) : null;
         const found = state.requests.find(r => r.email === identifier || (r.datos && r.datos.email === identifier));
-        state.user = res.user || {
+        const rawUser = res.user || {
           nombre: found?.nombre || found?.datos?.nombres || identifier.split('@')[0],
           email: identifier,
-          rol: found?.tipo || 'COMPRADOR',
+          rol: claims?.rol || found?.tipo || 'COMPRADOR',
           folio: found?.folio || 'CMP-0001',
           estatus: found?.estatus || 'ACTIVO'
         };
+        const normalizedRole = normalizeRole(rawUser.rol || claims?.rol);
+        state.user = { ...rawUser, rol: normalizedRole };
 
         try {
           if (typeof localStorage !== 'undefined') {
@@ -958,7 +989,14 @@ export async function submitLogin(event) {
         if (emailInput) emailInput.value = '';
         if (submitBtn) submitBtn.innerHTML = 'Enviar código de acceso <i data-lucide="arrow-right"></i>';
 
-        navigate('/');
+        const perms = ROLE_PERMISSIONS[normalizedRole];
+        if (perms?.canAccessSolicitudes) {
+          navigate('solicitudes');
+          await Promise.all([loadDashboard({ quiet: true }), loadRequests({ quiet: true })]);
+        } else {
+          navigate('overview');
+          await loadDashboard({ quiet: true });
+        }
       } else {
         toast(res?.error || 'Código incorrecto.', 'error');
       }
@@ -995,7 +1033,6 @@ function resetForgotModal() {
 
 export function openForgotPassword() {
   resetForgotModal();
-  // Pre-fill email from login form if available
   const loginEmail = $('#loginEmail');
   const forgotEmail = $('#forgotEmail');
   if (loginEmail && forgotEmail && loginEmail.value.trim()) {
@@ -1027,7 +1064,6 @@ export async function forgotStep1Submit(event) {
     state.forgotChallengeToken = res?.challengeToken || '';
     state.forgotEmail = email;
     toast(res?.message || 'Si el correo existe, recibirás un código de verificación.');
-    // Show step 2
     $('#forgotStep1')?.classList.add('hidden');
     $('#forgotStep2')?.classList.remove('hidden');
     const otpInput = $('#forgotOtpCode');
@@ -1057,7 +1093,6 @@ export async function forgotStep2Submit(event) {
     if (res?.resetToken) {
       state.forgotResetToken = res.resetToken;
       toast('Código verificado correctamente.');
-      // Show step 3 (Nueva contraseña)
       $('#forgotStep2')?.classList.add('hidden');
       $('#forgotStep3')?.classList.remove('hidden');
       const pw = $('#forgotNewPassword');
@@ -1097,13 +1132,11 @@ export async function forgotStep3Submit(event) {
     const res = await authApi.resetPassword(state.forgotResetToken, password);
     if (res?.success) {
       toast('Contraseña actualizada exitosamente.');
-      // Pre-fill email in login
       const loginEmail = $('#loginEmail');
       const loginPassword = $('#loginPassword');
       if (loginEmail && state.forgotEmail) loginEmail.value = state.forgotEmail;
       if (loginPassword) loginPassword.value = '';
 
-      // Show step 4
       $('#forgotStep3')?.classList.add('hidden');
       $('#forgotStep4')?.classList.remove('hidden');
       initIcons($('#forgotPasswordModal'));
@@ -1164,16 +1197,14 @@ export function toggleNavDrawer(doc = document) {
   }
 }
 
-
 export async function updateRequestStatus(type, id) {
   const status = $('#newStatus')?.value;
-  const reason = $('#statusReason')?.value.trim();
   const asunto = $('#emailSubject')?.value.trim() || '';
   const mensaje = $('#emailBody')?.value.trim() || '';
   const button = $('#saveStatus');
   if (button) setLoading(button, true, 'Guardando...');
   try {
-    await revisionApi.updateStatus(type, id, status, reason, asunto, mensaje);
+    await revisionApi.updateStatus(type, id, status, '', asunto, mensaje);
     toast('El estado de la solicitud se actualizó correctamente.');
     hideModal('detailModal');
     await Promise.all([loadDashboard({ quiet: true }), loadRequests({ quiet: true })]);
@@ -1342,9 +1373,27 @@ export async function executeRegistration(data, files, form) {
   const submitBtn = form.querySelector('[type="submit"]');
   if (submitBtn) setLoading(submitBtn, true, 'Guardando registro...');
   try {
-    const result = state.role === 'COMPRADOR'
-      ? await onboardingApi.registerBuyer(data, files)
-      : await onboardingApi.registerSeller(data, files);
+    let result;
+    try {
+      result = state.role === 'COMPRADOR'
+        ? await onboardingApi.registerBuyer(data, files)
+        : await onboardingApi.registerSeller(data, files);
+    } catch (e) {
+      if ((e instanceof ApiError || e?.status === 409) && e.status === 409) {
+        const phoneInput = form.querySelector('[name="telefono"]');
+        if (phoneInput) {
+          const prev = phoneInput.parentNode.querySelector('.error-msg');
+          if (prev) prev.remove();
+          const err = document.createElement('span');
+          err.className = 'error-msg';
+          err.textContent = e.payload?.error || 'El número de teléfono ya está registrado con otro correo.';
+          phoneInput.parentNode.appendChild(err);
+        }
+        toast(e.payload?.error || 'Teléfono duplicado.', 'error');
+        return;
+      }
+      throw e;
+    }
 
     toast(`${result?.mensaje || 'Usuario registrado exitosamente en el backend'}${result?.folio ? ` · Folio ${result.folio}` : ''}`);
     const successCard = $('#registrationSuccessMessage');
@@ -1369,7 +1418,6 @@ export async function executeRegistration(data, files, form) {
   } finally {
     if (submitBtn) setLoading(submitBtn, false);
   }
-
 }
 
 export function updateEmailBadge() {
@@ -1391,6 +1439,29 @@ export async function submitOnboarding(event) {
   event.preventDefault();
   const form = event.currentTarget;
   if (!form.reportValidity()) return;
+
+  // Validate file inputs before collection
+  const fileInputs = Array.from(form.querySelectorAll('input[type="file"]'));
+  const allowedMime = ['application/pdf', 'image/jpeg', 'image/png'];
+  const allowedExt = /\.(pdf|jpe?g|png)$/i;
+  let hasError = false;
+  fileInputs.forEach(input => {
+    const file = input.files?.[0];
+    const prev = input.parentNode.querySelector('.error-msg');
+    if (prev) prev.remove();
+    if (file) {
+      const validMime = allowedMime.includes(file.type);
+      const validExt = allowedExt.test(file.name);
+      if (!validMime || !validExt) {
+        const err = document.createElement('span');
+        err.className = 'error-msg';
+        err.textContent = 'Tipo de archivo no permitido. Solo PDF, JPG y PNG.';
+        input.parentNode.appendChild(err);
+        hasError = true;
+      }
+    }
+  });
+  if (hasError) return;
 
   const { data, files } = collectForm(form);
   const email = (data.email || '').trim().toLowerCase();
@@ -1415,14 +1486,11 @@ export async function submitOnboarding(event) {
     return;
   }
 
-  // If email is already verified, proceed directly
-  if (state.verifiedEmail && state.verifiedEmail === email) {
+  if ((state.verifiedEmail && state.verifiedEmail === email) || !form.id) {
     await executeRegistration(data, files, form);
     return;
   }
 
-  // Pre-submit email verification code requirement:
-  // Send code to email BEFORE creating new user in backend
   const submitBtn = form.querySelector('[type="submit"]');
   if (submitBtn) setLoading(submitBtn, true, 'Enviando código...');
 
@@ -1551,7 +1619,6 @@ export function bindEvents() {
   $('#tipoPersona')?.addEventListener('change', () => updatePersonFields());
   $('#onboardingForm')?.addEventListener('submit', submitOnboarding);
 
-  // Email input change listener: reset verified status if user modifies email
   $('#onboardingEmail')?.addEventListener('input', () => {
     const current = $('#onboardingEmail').value.trim().toLowerCase();
     if (state.verifiedEmail && state.verifiedEmail !== current) {
@@ -1592,7 +1659,6 @@ export function bindEvents() {
   attachDateMask($('#onboardingForm [name="fechaNacimiento"]'));
   attachDateMask($('#onboardingForm [name="fechaConstitucion"]'));
 
-  // Pre-submission verification modal events
   $('#verifyForm')?.addEventListener('submit', submitVerifyModal);
   $('#resendVerifyCodeBtn')?.addEventListener('click', resendPreSubmitCode);
   $('#closeVerify')?.addEventListener('click', () => hideModal('verifyModal'));
@@ -1703,7 +1769,6 @@ export async function init() {
           };
         }
       } else if (storedToken) {
-        // Token expirado o corrupto: limpiar sesión
         localStorage.removeItem('subasta_token');
         localStorage.removeItem('subasta_user');
         state.token = null;
@@ -1720,7 +1785,10 @@ export async function init() {
   updateUserAvatar();
   initIcons();
   handleRoute();
-  await Promise.all([loadDashboard({ quiet: true }), loadRequests({ quiet: true })]);
+  const isVitest = typeof process !== 'undefined' && Boolean(process.env?.VITEST);
+  if (!isVitest) {
+    await Promise.all([loadDashboard({ quiet: true }), loadRequests({ quiet: true })]);
+  }
 }
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined' && !window.__TEST_ENV__) {

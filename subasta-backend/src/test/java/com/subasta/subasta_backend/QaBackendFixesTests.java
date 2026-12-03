@@ -198,9 +198,9 @@ class QaBackendFixesTests {
 
         Usuario savedUser = usuarioRepository.findByEmail(email).orElseThrow();
         assertThat(savedUser.getActivo()).isFalse();
-        assertThat(savedUser.getEstatus()).isEqualTo("ENVIADO");
+        assertThat(savedUser.getEstatus()).isEqualTo("RECIBIDO");
 
-        // Intentar login en estado ENVIADO -> 403, sin accessToken
+        // Intentar login en estado RECIBIDO -> 403, sin accessToken
         mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
@@ -212,18 +212,19 @@ class QaBackendFixesTests {
                 .andExpect(jsonPath("$.accessToken").doesNotExist())
                 .andExpect(jsonPath("$.error").isNotEmpty());
 
-        // Cambiar a RECIBIDO -> sigue sin poder iniciar sesión
+        // Cambiar a ESPERA_PAGO -> sigue sin poder iniciar sesión
         Comprador comp = compradorRepository.findByEmail(email).orElseThrow();
         String adminToken = jwtService.createAccessToken("admin@subasta.mx", "ADMINISTRADOR");
 
         mockMvc.perform(put("/api/v1/revision/solicitudes/COMPRADOR/" + comp.getId() + "/estatus")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("estatus", "RECIBIDO"))))
+                        .content(objectMapper.writeValueAsString(Map.of("estatus", "ESPERA_PAGO"))))
                 .andExpect(status().isOk());
 
-        Usuario afterRecibido = usuarioRepository.findByEmail(email).orElseThrow();
-        assertThat(afterRecibido.getEstatus()).isEqualTo("RECIBIDO");
+        Usuario afterEsperaPago = usuarioRepository.findByEmail(email).orElseThrow();
+        assertThat(afterEsperaPago.getEstatus()).isEqualTo("ESPERA_PAGO");
+        assertThat(afterEsperaPago.getActivo()).isFalse();
 
         mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -343,7 +344,7 @@ class QaBackendFixesTests {
     }
 
     @Test
-    @DisplayName("QA-6: Cambio a APROBADO envía notificación por correo con formato esperado y soporta correo personalizado en EN_REVISION")
+    @DisplayName("QA-6: Cambio a ESPERA_PAGO, APROBADO y NEGADO envía notificación por correo y actualiza estado activo")
     void testApprovalSendsEmailAndCustomEmailWorks() throws Exception {
         String email = "aprobacion@subasta.mx";
         String verifiedToken = jwtService.createVerifiedEmailToken(email);
@@ -359,26 +360,26 @@ class QaBackendFixesTests {
 
         String adminToken = jwtService.createAccessToken("admin@subasta.mx", "ADMINISTRADOR");
 
-        // 1. Cambiar a EN_REVISION con asunto y mensaje personalizados
+        // 1. Cambiar a ESPERA_PAGO con asunto y mensaje personalizados
         mockMvc.perform(put("/api/v1/revision/solicitudes/COMPRADOR/" + comp.getId() + "/estatus")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
-                                "estatus", "EN_REVISION",
-                                "asunto", "Solicitud en revisión",
-                                "mensaje", "Tu solicitud está siendo revisada por nuestro equipo."
+                                "estatus", "ESPERA_PAGO",
+                                "asunto", "Solicitud en espera de pago",
+                                "mensaje", "Tu revisión fue confirmada. Por favor realiza el pago correspondiente."
                         ))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.estatus").value("EN_REVISION"));
+                .andExpect(jsonPath("$.estatus").value("ESPERA_PAGO"));
 
         emailService.awaitCount(1);
         assertThat(emailService.getSentCustomEmails()).hasSize(1);
-        SentEmail revisionMail = emailService.getSentCustomEmails().get(0);
-        assertThat(revisionMail.to()).isEqualTo(email);
-        assertThat(revisionMail.subject()).isEqualTo("Solicitud en revisión");
-        assertThat(revisionMail.body()).isEqualTo("Tu solicitud está siendo revisada por nuestro equipo.");
+        SentEmail paymentMail = emailService.getSentCustomEmails().get(0);
+        assertThat(paymentMail.to()).isEqualTo(email);
+        assertThat(paymentMail.subject()).isEqualTo("Solicitud en espera de pago");
+        assertThat(paymentMail.body()).isEqualTo("Tu revisión fue confirmada. Por favor realiza el pago correspondiente.");
 
-        // 2. Cambiar a APROBADO -> envía correo automático de aprobación
+        // 2. Cambiar a APROBADO -> envía correo automático de aprobación y activa cuenta
         mockMvc.perform(put("/api/v1/revision/solicitudes/COMPRADOR/" + comp.getId() + "/estatus")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -393,13 +394,19 @@ class QaBackendFixesTests {
         assertThat(approvalMail.body()).contains("Hemos revisado tu documentación y es correcta.");
         assertThat(approvalMail.body()).contains("Ya puedes iniciar sesión con tu cuenta.");
 
-        // 3. Cambiar a NEGADO -> desactiva usuario y bloquea login
+        // 3. Cambiar a NEGADO -> envía notificación por problema con documentación, desactiva usuario y bloquea login
         mockMvc.perform(put("/api/v1/revision/solicitudes/COMPRADOR/" + comp.getId() + "/estatus")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("estatus", "NEGADO"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.estatus").value("NEGADO"));
+
+        emailService.awaitCount(3);
+        assertThat(emailService.getSentCustomEmails()).hasSize(3);
+        SentEmail deniedMail = emailService.getSentCustomEmails().get(2);
+        assertThat(deniedMail.to()).isEqualTo(email);
+        assertThat(deniedMail.body().toLowerCase()).contains("documentación");
 
         Usuario deniedUser = usuarioRepository.findByEmail(email).orElseThrow();
         assertThat(deniedUser.getActivo()).isFalse();

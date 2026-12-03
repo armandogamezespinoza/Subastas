@@ -363,15 +363,15 @@ public class AuthController {
         String rol = u.getRol();
         if ("COMPRADOR".equalsIgnoreCase(rol)) {
             return compradorRepository.findByEmail(u.getEmail())
-                    .map(c -> c.getEstatus() != null ? c.getEstatus() : "ENVIADO")
-                    .orElse(u.getEstatus() != null ? u.getEstatus() : "ENVIADO");
+                    .map(c -> c.getEstatus() != null ? c.getEstatus() : "RECIBIDO")
+                    .orElse(u.getEstatus() != null ? u.getEstatus() : "RECIBIDO");
         }
         if ("VENDEDOR".equalsIgnoreCase(rol)) {
             return vendedorRepository.findByEmail(u.getEmail())
-                    .map(v -> v.getEstatus() != null ? v.getEstatus() : "ENVIADO")
-                    .orElse(u.getEstatus() != null ? u.getEstatus() : "ENVIADO");
+                    .map(v -> v.getEstatus() != null ? v.getEstatus() : "RECIBIDO")
+                    .orElse(u.getEstatus() != null ? u.getEstatus() : "RECIBIDO");
         }
-        return u.getEstatus() != null ? u.getEstatus() : "ENVIADO";
+        return u.getEstatus() != null ? u.getEstatus() : "RECIBIDO";
     }
 
     private boolean isRejectedStatus(String estatus) {

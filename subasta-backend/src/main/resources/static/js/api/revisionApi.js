@@ -27,5 +27,13 @@ export const revisionApi = {
     return request(`/revision/usuarios/${encodeURIComponent(usuarioId)}/rol`, {
       method: 'PUT', body: JSON.stringify({ rol })
     });
+  },
+  getTemplates() {
+    return request('/revision/plantillas');
+  },
+  sendEmail(payload) {
+    return request('/revision/plantillas/enviar', {
+      method: 'POST', body: JSON.stringify(payload)
+    });
   }
 };
