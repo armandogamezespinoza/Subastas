@@ -1,0 +1,1449 @@
+openapi: 3.1.0
+info:
+  title: SUBASTA API
+  version: 1.0.0
+  description: Contrato API-first para la plataforma de subastas vehiculares SUBASTA.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: getHealth
+      security: []
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /auth/otp/send:
+    post:
+      operationId: createAuthOtpSend
+      summary: createAuthOtpSend
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      security: []
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /auth/otp/verify:
+    post:
+      operationId: createAuthOtpVerify
+      summary: createAuthOtpVerify
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      security: []
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /auth/tokens:
+    post:
+      operationId: createAuthTokens
+      summary: createAuthTokens
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      security: []
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /auth/tokens/current:
+    delete:
+      operationId: deleteAuthTokensCurrent
+      summary: deleteAuthTokensCurrent
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /auth/password-resets:
+    post:
+      operationId: createAuthPassword-resets
+      summary: createAuthPassword-resets
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      security: []
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /users/me:
+    get:
+      operationId: getUsersMe
+      summary: getUsersMe
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /users/me/security:
+    patch:
+      operationId: patchUsersMeSecurity
+      summary: patchUsersMeSecurity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /users/me/terms-acceptance:
+    post:
+      operationId: createUsersMeTerms-acceptance
+      summary: createUsersMeTerms-acceptance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /users:
+    get:
+      operationId: getUsers
+      summary: getUsers
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /users/staff:
+    post:
+      operationId: createUsersStaff
+      summary: createUsersStaff
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /users/{userId}/status:
+    patch:
+      operationId: patchUsersUserIdStatus
+      summary: patchUsersUserIdStatus
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /onboarding/buyers:
+    post:
+      operationId: createOnboardingBuyers
+      summary: createOnboardingBuyers
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /onboarding/sellers:
+    post:
+      operationId: createOnboardingSellers
+      summary: createOnboardingSellers
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /onboarding/me:
+    get:
+      operationId: getOnboardingMe
+      summary: getOnboardingMe
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+    put:
+      operationId: updateMyOnboarding
+      summary: updateMyOnboarding
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /onboarding/me/documents:
+    post:
+      operationId: createOnboardingMeDocuments
+      summary: createOnboardingMeDocuments
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /onboarding/me/guarantee-deposits:
+    post:
+      operationId: createOnboardingMeGuarantee-deposits
+      summary: createOnboardingMeGuarantee-deposits
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /onboarding/validations/tax-id:
+    get:
+      operationId: getOnboardingValidationsTax-id
+      summary: getOnboardingValidationsTax-id
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /reviews/kpis:
+    get:
+      operationId: getReviewsKpis
+      summary: getReviewsKpis
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /reviews/applications:
+    get:
+      operationId: getReviewsApplications
+      summary: getReviewsApplications
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /reviews/applications/{applicationId}:
+    get:
+      operationId: getReviewsApplicationsApplicationId
+      summary: getReviewsApplicationsApplicationId
+      parameters:
+        - name: applicationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /reviews/applications/{applicationId}/decision:
+    patch:
+      operationId: patchReviewsApplicationsApplicationIdDecision
+      summary: patchReviewsApplicationsApplicationIdDecision
+      parameters:
+        - name: applicationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /reviews/applications/{applicationId}/deposit-reconciliation:
+    patch:
+      operationId: patchReviewsApplicationsApplicationIdDeposit-reconciliation
+      summary: patchReviewsApplicationsApplicationIdDeposit-reconciliation
+      parameters:
+        - name: applicationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /reviews/documents/{documentId}/expiration:
+    patch:
+      operationId: patchReviewsDocumentsDocumentIdExpiration
+      summary: patchReviewsDocumentsDocumentIdExpiration
+      parameters:
+        - name: documentId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /reviews/documents/{documentId}/content:
+    get:
+      operationId: getReviewsDocumentsDocumentIdContent
+      summary: getReviewsDocumentsDocumentIdContent
+      parameters:
+        - name: documentId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /reviews/units:
+    get:
+      operationId: getReviewsUnits
+      summary: getReviewsUnits
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /reviews/units/{unitId}/decision:
+    patch:
+      operationId: patchReviewsUnitsUnitIdDecision
+      summary: patchReviewsUnitsUnitIdDecision
+      parameters:
+        - name: unitId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /catalogs/vehicles:
+    get:
+      operationId: getCatalogsVehicles
+      summary: getCatalogsVehicles
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /catalogs/tax-regimes:
+    get:
+      operationId: getCatalogsTax-regimes
+      summary: getCatalogsTax-regimes
+      security: []
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /vehicles:
+    post:
+      operationId: createVehicles
+      summary: createVehicles
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+    get:
+      operationId: listVehicles
+      summary: listVehicles
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /vehicles/{unitId}:
+    get:
+      operationId: getVehiclesUnitId
+      summary: getVehiclesUnitId
+      parameters:
+        - name: unitId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+    put:
+      operationId: updateVehicle
+      summary: updateVehicle
+      parameters:
+        - name: unitId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /vehicles/{unitId}/invoice:
+    post:
+      operationId: createVehiclesUnitIdInvoice
+      summary: createVehiclesUnitIdInvoice
+      parameters:
+        - name: unitId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /vehicles/{unitId}/photos/{slot}:
+    put:
+      operationId: updateVehiclesUnitIdPhotosSlot
+      summary: updateVehiclesUnitIdPhotosSlot
+      parameters:
+        - name: unitId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: slot
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /vehicles/{unitId}/submissions:
+    post:
+      operationId: createVehiclesUnitIdSubmissions
+      summary: createVehiclesUnitIdSubmissions
+      parameters:
+        - name: unitId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /auctions:
+    post:
+      operationId: createAuctions
+      summary: createAuctions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+    get:
+      operationId: listAuctions
+      summary: listAuctions
+      security: []
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /auctions/{auctionId}:
+    get:
+      operationId: getAuctionsAuctionId
+      summary: getAuctionsAuctionId
+      parameters:
+        - name: auctionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      security: []
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+    patch:
+      operationId: updateAuction
+      summary: updateAuction
+      parameters:
+        - name: auctionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /auctions/{auctionId}/transitions:
+    post:
+      operationId: createAuctionsAuctionIdTransitions
+      summary: createAuctionsAuctionIdTransitions
+      parameters:
+        - name: auctionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /auctions/{auctionId}/lots:
+    post:
+      operationId: createAuctionsAuctionIdLots
+      summary: createAuctionsAuctionIdLots
+      parameters:
+        - name: auctionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /auctions/{auctionId}/lots/{lotId}:
+    delete:
+      operationId: deleteAuctionsAuctionIdLotsLotId
+      summary: deleteAuctionsAuctionIdLotsLotId
+      parameters:
+        - name: auctionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: lotId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /lots:
+    get:
+      operationId: getLots
+      summary: getLots
+      security: []
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /lots/{lotId}:
+    get:
+      operationId: getLotsLotId
+      summary: getLotsLotId
+      parameters:
+        - name: lotId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      security: []
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /lots/{lotId}/bids:
+    get:
+      operationId: getLotsLotIdBids
+      summary: getLotsLotIdBids
+      parameters:
+        - name: lotId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+    post:
+      operationId: placeBid
+      summary: placeBid
+      parameters:
+        - name: lotId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Command" }
+      responses:
+        "200":
+          description: Oferta aceptada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /lots/{lotId}/bids/{bidId}/void:
+    post:
+      operationId: createLotsLotIdBidsBidIdVoid
+      summary: createLotsLotIdBidsBidIdVoid
+      parameters:
+        - name: lotId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: bidId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /auctions/{auctionId}/events/stream:
+    get:
+      operationId: getAuctionsAuctionIdEventsStream
+      summary: getAuctionsAuctionIdEventsStream
+      parameters:
+        - name: auctionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            text/event-stream:
+              schema: { type: string }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /awards:
+    get:
+      operationId: getAwards
+      summary: getAwards
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /awards/{awardId}:
+    get:
+      operationId: getAwardsAwardId
+      summary: getAwardsAwardId
+      parameters:
+        - name: awardId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /awards/{awardId}/no-lien-certificate:
+    post:
+      operationId: createAwardsAwardIdNo-lien-certificate
+      summary: createAwardsAwardIdNo-lien-certificate
+      parameters:
+        - name: awardId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /awards/{awardId}/reassignments:
+    post:
+      operationId: createAwardsAwardIdReassignments
+      summary: createAwardsAwardIdReassignments
+      parameters:
+        - name: awardId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /awards/{awardId}/payments:
+    post:
+      operationId: createAwardsAwardIdPayments
+      summary: createAwardsAwardIdPayments
+      parameters:
+        - name: awardId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /payments/{paymentId}:
+    get:
+      operationId: getPaymentsPaymentId
+      summary: getPaymentsPaymentId
+      parameters:
+        - name: paymentId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /webhooks/payments/mercadopago:
+    post:
+      operationId: createWebhooksPaymentsMercadopago
+      summary: createWebhooksPaymentsMercadopago
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      security: []
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /webhooks/payments/stp:
+    post:
+      operationId: createWebhooksPaymentsStp
+      summary: createWebhooksPaymentsStp
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      security: []
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /treasury/disbursements:
+    get:
+      operationId: getTreasuryDisbursements
+      summary: getTreasuryDisbursements
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /treasury/disbursements/{disbursementId}:
+    get:
+      operationId: getTreasuryDisbursementsDisbursementId
+      summary: getTreasuryDisbursementsDisbursementId
+      parameters:
+        - name: disbursementId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /treasury/disbursements/{disbursementId}/cfdi:
+    post:
+      operationId: createTreasuryDisbursementsDisbursementIdCfdi
+      summary: createTreasuryDisbursementsDisbursementIdCfdi
+      parameters:
+        - name: disbursementId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /treasury/disbursements/{disbursementId}/release:
+    post:
+      operationId: createTreasuryDisbursementsDisbursementIdRelease
+      summary: createTreasuryDisbursementsDisbursementIdRelease
+      parameters:
+        - name: disbursementId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /treasury/disbursements/{disbursementId}/hold:
+    post:
+      operationId: createTreasuryDisbursementsDisbursementIdHold
+      summary: createTreasuryDisbursementsDisbursementIdHold
+      parameters:
+        - name: disbursementId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /treasury/ledger:
+    get:
+      operationId: getTreasuryLedger
+      summary: getTreasuryLedger
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /deliveries/{awardId}:
+    get:
+      operationId: getDeliveriesAwardId
+      summary: getDeliveriesAwardId
+      parameters:
+        - name: awardId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /deliveries/{awardId}/check-in:
+    post:
+      operationId: createDeliveriesAwardIdCheck-in
+      summary: createDeliveriesAwardIdCheck-in
+      parameters:
+        - name: awardId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /deliveries/{awardId}/handover:
+    post:
+      operationId: createDeliveriesAwardIdHandover
+      summary: createDeliveriesAwardIdHandover
+      parameters:
+        - name: awardId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+  /admin/settings:
+    get:
+      operationId: getAdminSettings
+      summary: getAdminSettings
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+    patch:
+      operationId: updateAdminSettings
+      summary: updateAdminSettings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Command"
+      responses:
+        "200":
+          description: Operación completada
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "409": { description: Conflicto de negocio o idempotencia }
+        "422": { description: Regla de negocio no satisfecha }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    IdempotencyKey:
+      in: header
+      name: Idempotency-Key
+      required: true
+      schema: { type: string, format: uuid }
+    IfMatch:
+      in: header
+      name: If-Match
+      required: true
+      schema: { type: string }
+    CorrelationId:
+      in: header
+      name: X-Correlation-ID
+      required: false
+      schema: { type: string, format: uuid }
+  schemas:
+    ApiResponse:
+      type: object
+      properties:
+        data: {}
+    Command:
+      type: object
+      additionalProperties: true
+    Error:
+      type: object
+      required: [status, code, message, contextId, details]
+      properties:
+        status: { type: integer }
+        code: { type: string }
+        message: { type: string }
+        contextId: { type: string }
+        details:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              constraint: { type: string }
+              rejectedValue: { type: string }
