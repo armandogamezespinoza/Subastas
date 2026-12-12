@@ -16,7 +16,8 @@ import org.springframework.stereotype.Component;
 public class OtpCodeCipher {
   private final SecretKeySpec key;
   private final SecureRandom random = new SecureRandom();
-  public OtpCodeCipher(@Value("${app.security.jwt-secret:}") String secret) {
+  public OtpCodeCipher(@Value("${app.security.otp-encryption-key:}") String secret) {
+    if (secret == null || secret.getBytes(StandardCharsets.UTF_8).length < 32) throw new IllegalStateException("OTP_ENCRYPTION_KEY debe contener al menos 32 bytes");
     try { key = new SecretKeySpec(MessageDigest.getInstance("SHA-256").digest(secret.getBytes(StandardCharsets.UTF_8)), "AES"); }
     catch (GeneralSecurityException e) { throw new IllegalStateException("No fue posible inicializar el cifrado OTP", e); }
   }

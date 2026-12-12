@@ -24,6 +24,8 @@ public class OutboxEventEntity {
     this.createdAt = now; this.availableAt = now; this.attempts = 0;
   }
   public UUID getId() { return id; }
+  public Instant getAvailableAt() { return availableAt; }
+  public Instant getProcessedAt() { return processedAt; }
   public String getPayload() { return payload; }
   public String getEventType() { return eventType; }
   public int getAttempts() { return attempts; }

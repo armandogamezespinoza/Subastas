@@ -1,0 +1,5 @@
+package com.subasta.domain.enums;
+
+public enum ProfileStatus {
+  ENVIADO, EN_REVISION, DEVUELTO_DATOS_FALTANTES, APROBADO, VERIFICADO, ACTIVO, RECHAZADO, SUSPENDIDO, ANONIMIZADO
+}

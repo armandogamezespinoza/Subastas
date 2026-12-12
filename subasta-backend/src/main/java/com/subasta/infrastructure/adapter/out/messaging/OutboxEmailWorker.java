@@ -29,7 +29,7 @@ public class OutboxEmailWorker {
   @Scheduled(fixedDelayString = "${app.outbox.poll-ms:3000}")
   @Transactional
   public void deliverPendingMessages() {
-    for (OutboxEventEntity event : outbox.findTop50ByProcessedAtIsNullAndAvailableAtBeforeOrderByCreatedAtAsc(Instant.now())) {
+    for (OutboxEventEntity event : outbox.findPendingForUpdate(Instant.now(), org.springframework.data.domain.PageRequest.of(0, 50))) {
       try {
         if (!"OTP_REQUESTED".equals(event.getEventType())) {
           event.markProcessed(Instant.now());
