@@ -1,4 +1,7 @@
 spring:
+  mail:
+    host: localhost
+    port: 1025
   datasource:
     url: jdbc:h2:mem:subasta;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
     username: sa
@@ -8,4 +11,8 @@ spring:
   jpa:
     open-in-view: false
     hibernate:
-      ddl-auto: none
+      ddl-auto: create-drop
+
+app:
+  security:
+    jwt-secret: test-secret-0123456789-abcdefghijklmnopqrstuvwxyz-ABCDEFGHIJKLMNOPQRSTUVWXYZ-0123456789

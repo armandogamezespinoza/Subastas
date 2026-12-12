@@ -26,7 +26,7 @@ CREATE TABLE outbox_event (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   event_type VARCHAR(100) NOT NULL,
   aggregate_id UUID,
-  payload JSONB NOT NULL,
+  payload TEXT NOT NULL,
   attempts INTEGER NOT NULL DEFAULT 0,
   available_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   processed_at TIMESTAMPTZ,
