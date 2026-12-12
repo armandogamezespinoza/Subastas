@@ -46,6 +46,14 @@ public final class UserAccount {
         false, null, null, null, null);
   }
 
+  public static UserAccount registered(UUID id, EmailAddress email, String passwordHash, Role role) {
+    if (role != Role.COMPRADOR && role != Role.VENDEDOR) {
+      throw new IllegalArgumentException("El onboarding solo admite comprador o vendedor");
+    }
+    return new UserAccount(id, email, passwordHash, role, true, false, ProfileStatus.ENVIADO,
+        false, null, null, null, null);
+  }
+
   public static UserAccount restore(UUID id, EmailAddress email, String passwordHash, Role role,
       boolean emailVerified, boolean active, ProfileStatus status, boolean twoFactorEnabled,
       String twoFactorSecret, String termsVersion, Instant termsAcceptedAt, Instant anonymizedAt) {

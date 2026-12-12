@@ -57,7 +57,9 @@ public class UserEntity {
   }
   public UUID getId() { return id; }
   public String getEmail() { return email; }
+  public boolean isActive() { return activo; }
   public String getPasswordHash() { return passwordHash; }
+  public void activateOnboarding() { this.emailVerificado=true; this.activo=true; this.estatusPerfil="ACTIVO"; }
   public boolean isTwoFactorEnabled() { return twoFactorEnabled; }
   public String getTwoFactorSecret() { return twoFactorSecret; }
   public Instant getAnonymizedAt() { return anonymizedAt; }

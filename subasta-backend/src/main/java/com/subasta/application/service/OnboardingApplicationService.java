@@ -1,0 +1,221 @@
+package com.subasta.application.service;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.subasta.domain.enums.Role;
+import com.subasta.domain.model.OnboardingApplication;
+import com.subasta.domain.model.UserAccount;
+import com.subasta.domain.port.out.StoragePort;
+import com.subasta.domain.port.out.UserAccountRepositoryPort;
+import com.subasta.domain.valueobject.Clabe;
+import com.subasta.domain.valueobject.Curp;
+import com.subasta.domain.valueobject.EmailAddress;
+import com.subasta.domain.valueobject.Rfc;
+import com.subasta.domain.valueobject.Sha256Hash;
+import com.subasta.infrastructure.adapter.in.rest.ApiException;
+import com.subasta.infrastructure.adapter.out.persistence.entity.OnboardingApplicationEntity;
+import com.subasta.infrastructure.adapter.out.persistence.entity.OnboardingDocumentEntity;
+import com.subasta.infrastructure.adapter.out.persistence.entity.OutboxEventEntity;
+import com.subasta.infrastructure.adapter.out.persistence.entity.UserEntity;
+import com.subasta.infrastructure.adapter.out.persistence.entity.VerifiedEmailTokenEntity;
+import com.subasta.infrastructure.adapter.out.persistence.repository.OnboardingApplicationJpaRepository;
+import com.subasta.infrastructure.adapter.out.persistence.repository.OnboardingDocumentJpaRepository;
+import com.subasta.infrastructure.adapter.out.persistence.repository.OutboxEventJpaRepository;
+import com.subasta.infrastructure.adapter.out.persistence.repository.UserJpaRepository;
+import com.subasta.infrastructure.adapter.out.persistence.repository.VerifiedEmailTokenJpaRepository;
+import com.subasta.infrastructure.config.JwtTokenService;
+import io.jsonwebtoken.Claims;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.security.SecureRandom;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class OnboardingApplicationService {
+  private final OnboardingApplicationJpaRepository applications;
+  private final OnboardingDocumentJpaRepository documents;
+  private final VerifiedEmailTokenJpaRepository verifiedTokens;
+  private final UserJpaRepository users;
+  private final UserAccountRepositoryPort userAccounts;
+  private final OutboxEventJpaRepository outbox;
+  private final StoragePort storage;
+  private final JwtTokenService tokens;
+  private final PasswordEncoder passwords;
+  private final JdbcTemplate jdbc;
+  private final ObjectMapper mapper;
+  private final SecureRandom random = new SecureRandom();
+
+  public OnboardingApplicationService(OnboardingApplicationJpaRepository applications, OnboardingDocumentJpaRepository documents,
+      VerifiedEmailTokenJpaRepository verifiedTokens, UserJpaRepository users, UserAccountRepositoryPort userAccounts,
+      OutboxEventJpaRepository outbox, StoragePort storage, JwtTokenService tokens, PasswordEncoder passwords,
+      JdbcTemplate jdbc, ObjectMapper mapper) {
+    this.applications=applications; this.documents=documents; this.verifiedTokens=verifiedTokens; this.users=users;
+    this.userAccounts=userAccounts; this.outbox=outbox; this.storage=storage; this.tokens=tokens; this.passwords=passwords;
+    this.jdbc=jdbc; this.mapper=mapper;
+  }
+
+  @Transactional
+  public OnboardingApplication create(CreateCommand command, Role role, List<Upload> uploads) {
+    if (uploads == null || uploads.isEmpty()) throw validation("Debes adjuntar al menos un documento KYC");
+    Claims claims = verifiedClaims(command.verifiedEmailToken(), command.email());
+    String email = new EmailAddress(command.email()).value();
+    if (!email.equals(command.email())) throw forbidden("El correo del token debe coincidir exactamente con el correo del expediente");
+    if (users.findByEmailIgnoreCase(email).isPresent()) throw conflict("El correo electrónico ya se encuentra registrado");
+    Rfc rfc = new Rfc(command.rfc()); Curp curp = new Curp(command.curp());
+    if (applications.existsByRfc(rfc.value())) throw conflict("El RFC ya se encuentra registrado");
+    if (applications.existsByCurp(curp.value())) throw conflict("La CURP ya se encuentra registrada");
+    Clabe clabe = role == Role.VENDEDOR ? new Clabe(command.clabe()) : null;
+    String suffix = role == Role.COMPRADOR ? "CMP" : "VND";
+    Long sequence = jdbc.queryForObject("select nextval('"+(role == Role.COMPRADOR ? "buyer_folio_seq" : "seller_folio_seq")+"')", Long.class);
+    String folio = suffix + "-%04d".formatted(sequence);
+    UUID userId = UUID.randomUUID();
+    UserAccount user = UserAccount.registered(userId, new EmailAddress(email), passwords.encode(command.password()), role);
+    userAccounts.save(user);
+    OnboardingApplication application = role == Role.COMPRADOR
+        ? OnboardingApplication.buyer(userId,folio,command.nombreCompleto(),rfc,curp)
+        : OnboardingApplication.seller(userId,folio,command.nombreCompleto(),rfc,curp,clabe);
+    OnboardingApplicationEntity entity = applications.save(OnboardingApplicationEntity.fromDomain(application));
+    if (verifiedTokens.existsById(claims.getId())) throw conflict("El token de correo ya fue utilizado");
+    verifiedTokens.save(new VerifiedEmailTokenEntity(claims.getId(), email, claims.getExpiration().toInstant()));
+    List<String> storedKeys = new ArrayList<>();
+    try {
+      for (Upload upload : uploads) {
+        StoragePort.StoredDocument stored = storage.store(userId, upload.filename(), upload.content(), upload.mediaType());
+        if (documents.existsBySha256(stored.sha256().value())) {
+          storage.delete(stored.key()); throw conflict("El documento ya fue cargado en este expediente");
+        }
+        documents.save(new OnboardingDocumentEntity(entity.getId(), upload.filename(), stored));
+        storedKeys.add(stored.key());
+      }
+      return entity.toDomain();
+    } catch (RuntimeException failure) {
+      storedKeys.forEach(storage::delete);
+      throw failure;
+    }
+  }
+
+  @Transactional(readOnly=true)
+  public OnboardingApplication getMine(String email) {
+    UUID userId = users.findByEmailIgnoreCase(email).map(UserEntity::getId)
+        .orElseThrow(() -> notFound("No se encontró el usuario"));
+    return applications.findByUserId(userId).map(OnboardingApplicationEntity::toDomain).orElseThrow(() -> notFound("No existe un expediente KYC asociado"));
+  }
+
+  @Transactional
+  public OnboardingApplication updateReturnedData(String email, String name, String rfcText, String curpText, String clabeText) {
+    OnboardingApplicationEntity entity = findMine(email);
+    OnboardingApplication app = entity.toDomain();
+    app.updateReturnedData(name,new Rfc(rfcText),new Curp(curpText),app.role()==Role.VENDEDOR?new Clabe(clabeText):null);
+    entity.update(app); var saved=applications.save(entity); applications.flush(); return saved.toDomain();
+  }
+
+  @Transactional
+  public OnboardingApplication addDocument(String email, Upload upload) {
+    OnboardingApplicationEntity entity=findMine(email); OnboardingApplication app=entity.toDomain();
+    StoragePort.StoredDocument stored=storage.store(app.userId(),upload.filename(),upload.content(),upload.mediaType());
+    try {
+      if(documents.existsBySha256(stored.sha256().value())) throw conflict("El documento ya fue cargado en este expediente");
+      documents.save(new OnboardingDocumentEntity(entity.getId(),upload.filename(),stored));
+      return app;
+    } catch(RuntimeException failure) { storage.delete(stored.key()); throw failure; }
+  }
+
+  @Transactional
+  public OnboardingApplication submitDeposit(String email, String tracking, Upload proof) {
+    OnboardingApplicationEntity entity=findMine(email); OnboardingApplication app=entity.toDomain();
+    StoragePort.StoredDocument stored=storage.store(app.userId(),proof.filename(),proof.content(),proof.mediaType());
+    try {
+      if(documents.existsBySha256(stored.sha256().value())) throw conflict("El comprobante ya fue cargado");
+      app.submitDepositProof(stored.key(),tracking);
+      documents.save(new OnboardingDocumentEntity(entity.getId(),proof.filename(),stored));
+      entity.update(app); var saved=applications.save(entity); applications.flush(); return saved.toDomain();
+    } catch(RuntimeException failure) { storage.delete(stored.key()); throw failure; }
+  }
+
+  @Transactional(readOnly=true)
+  public List<OnboardingApplication> listReviews() { return applications.findAll().stream().map(OnboardingApplicationEntity::toDomain).toList(); }
+  @Transactional(readOnly=true)
+  public OnboardingApplication getReview(UUID id) { return applications.findById(id).map(OnboardingApplicationEntity::toDomain).orElseThrow(()->notFound("No se encontró el expediente")); }
+
+  @Transactional
+  public OnboardingApplication decide(UUID id,long version,OnboardingApplication.Decision decision) {
+    OnboardingApplicationEntity entity=applications.findById(id).orElseThrow(()->notFound("No se encontró el expediente"));
+    OnboardingApplication app=entity.toDomain();
+    try { app.decide(version,decision,"%06d".formatted(random.nextInt(1_000_000))); }
+    catch(IllegalStateException stale) { throw new ApiException(HttpStatus.PRECONDITION_FAILED,"ETAG_DESACTUALIZADO",stale.getMessage()); }
+    entity.update(app); OnboardingApplicationEntity savedEntity=applications.save(entity); applications.flush(); OnboardingApplication saved=savedEntity.toDomain();
+    if(saved.depositReference()!=null) {
+      UserEntity user=users.findById(saved.userId()).orElseThrow(()->notFound("No se encontró el titular del expediente"));
+      try {
+        String payload=mapper.writeValueAsString(Map.of("to",user.getEmail(),"reference",saved.depositReference(),"amount",saved.depositAmount().toPlainString(),"folio",saved.folio()));
+        outbox.save(new OutboxEventEntity("DEPOSIT_INSTRUCTIONS",payload,Instant.now()));
+      } catch(Exception e) { throw new IllegalStateException("No fue posible encolar las instrucciones de depósito",e); }
+    }
+    return saved;
+  }
+
+  @Transactional
+  public OnboardingApplication reconcile(UUID id) {
+    OnboardingApplicationEntity entity=applications.findById(id).orElseThrow(()->notFound("No se encontró el expediente"));
+    OnboardingApplication app=entity.toDomain();
+    try { app.reconcileDeposit(); }
+    catch(IllegalStateException rule) { throw conflict(rule.getMessage()); }
+    entity.update(app); OnboardingApplicationEntity savedEntity=applications.save(entity); applications.flush(); OnboardingApplication saved=savedEntity.toDomain();
+    users.findById(saved.userId()).orElseThrow(()->notFound("No se encontró el titular del expediente")).activateOnboarding();
+    return saved;
+  }
+
+  @Transactional(readOnly=true)
+  public DocumentContent readDocument(UUID documentId,String requesterEmail,List<String> roles) {
+    OnboardingDocumentEntity doc=documents.findById(documentId).orElseThrow(()->notFound("No se encontró el documento"));
+    OnboardingApplicationEntity app=applications.findById(doc.getApplicationId()).orElseThrow(()->notFound("No se encontró el expediente"));
+    boolean staff=roles.stream().anyMatch(r->List.of("CONTROLER","MODERADOR","ADMINISTRADOR").contains(r));
+    UUID requester=users.findByEmailIgnoreCase(requesterEmail).map(UserEntity::getId).orElse(null);
+    if(!staff&&!app.getUserId().equals(requester)) throw forbidden("No tienes permiso para consultar este documento");
+    return new DocumentContent(doc.getOriginalFilename(),doc.getMediaType(),storage.read(doc.getStorageKey()));
+  }
+
+  @Transactional
+  public void updateDocumentExpiration(UUID documentId,java.time.LocalDate expiration) {
+    OnboardingDocumentEntity doc=documents.findById(documentId).orElseThrow(()->notFound("No se encontró el documento"));
+    doc.setExpiresAt(expiration); documents.save(doc);
+  }
+
+  @Transactional(readOnly=true)
+  public boolean validateTaxId(String type,String value) {
+    return switch(type) {
+      case "RFC" -> { Rfc rfc=new Rfc(value); yield !applications.existsByRfc(rfc.value()); }
+      case "CURP" -> { Curp curp=new Curp(value); yield !applications.existsByCurp(curp.value()); }
+      case "CLABE" -> { Clabe clabe=new Clabe(value); yield !applications.existsByClabe(clabe.value()); }
+      default -> throw validation("El tipo debe ser RFC, CURP o CLABE");
+    };
+  }
+
+  private Claims verifiedClaims(String token,String expectedEmail) {
+    try {
+      Claims claims=tokens.parse(token);
+      if(!JwtTokenService.EMAIL_VERIFIED.equals(claims.get("type",String.class)) || !expectedEmail.equals(claims.getSubject())) throw forbidden("El token de correo no coincide con el expediente");
+      if(claims.getId()==null || verifiedTokens.existsById(claims.getId())) throw conflict("El token de correo ya fue utilizado");
+      return claims;
+    } catch(ApiException e) { throw e; }
+    catch(RuntimeException invalid) { throw forbidden("El token de correo no es válido o expiró"); }
+  }
+  private OnboardingApplicationEntity findMine(String email) {
+    UUID userId=users.findByEmailIgnoreCase(email).map(UserEntity::getId).orElseThrow(()->notFound("No se encontró el usuario"));
+    return applications.findByUserId(userId).orElseThrow(()->notFound("No existe un expediente KYC asociado"));
+  }
+  private ApiException validation(String m){return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY,"REGLA_DE_NEGOCIO",m);}
+  private ApiException conflict(String m){return new ApiException(HttpStatus.CONFLICT,"CONFLICTO",m);}
+  private ApiException forbidden(String m){return new ApiException(HttpStatus.FORBIDDEN,"ACCESO_DENEGADO",m);}
+  private ApiException notFound(String m){return new ApiException(HttpStatus.NOT_FOUND,"NO_ENCONTRADO",m);}
+  public record CreateCommand(String email,String password,String verifiedEmailToken,String nombreCompleto,String rfc,String curp,String clabe){}
+  public record Upload(String filename,String mediaType,byte[] content){}
+  public record DocumentContent(String filename,String mediaType,byte[] content){}
+}

@@ -25,6 +25,7 @@ public class SecurityConfig {
             .requestMatchers("/api/v1/users/me/**").authenticated()
             .requestMatchers("/api/v1/users/**").hasRole("ADMINISTRADOR")
             .requestMatchers(HttpMethod.POST, "/api/v1/onboarding/buyers", "/api/v1/onboarding/sellers").permitAll()
+            .requestMatchers(HttpMethod.POST, "/api/v1/onboarding/buyers", "/api/v1/onboarding/sellers").permitAll()
             .requestMatchers("/api/v1/onboarding/**").hasAnyRole("COMPRADOR", "VENDEDOR")
             .requestMatchers("/api/v1/reviews/documents/*/content").authenticated()
             .requestMatchers("/api/v1/reviews/**").hasAnyRole("CONTROLER", "MODERADOR", "CONTADOR", "ADMINISTRADOR")

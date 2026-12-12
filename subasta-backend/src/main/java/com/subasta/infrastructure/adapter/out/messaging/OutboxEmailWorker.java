@@ -31,16 +31,20 @@ public class OutboxEmailWorker {
   public void deliverPendingMessages() {
     for (OutboxEventEntity event : outbox.findPendingForUpdate(Instant.now(), org.springframework.data.domain.PageRequest.of(0, 50))) {
       try {
-        if (!"OTP_REQUESTED".equals(event.getEventType())) {
-          event.markProcessed(Instant.now());
-          continue;
-        }
         JsonNode data = mapper.readTree(event.getPayload());
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(from);
         message.setTo(data.path("to").asText());
-        message.setSubject("Tu código de verificación SUBASTA");
-        message.setText("Tu código de verificación es " + cipher.decrypt(data.path("encryptedCode").asText()) + ". Vence en 10 minutos.");
+        if ("OTP_REQUESTED".equals(event.getEventType())) {
+          message.setSubject("Tu código de verificación SUBASTA");
+          message.setText("Tu código de verificación es " + cipher.decrypt(data.path("encryptedCode").asText()) + ". Vence en 10 minutos.");
+        } else if ("DEPOSIT_INSTRUCTIONS".equals(event.getEventType())) {
+          message.setSubject("Instrucciones para tu depósito de garantía SUBASTA");
+          message.setText("Expediente " + data.path("folio").asText() + ". Referencia SPEI: " + data.path("reference").asText() + ". Importe: $" + data.path("amount").asText() + " MXN.");
+        } else {
+          event.markProcessed(Instant.now());
+          continue;
+        }
         mailSender.send(message);
         event.markProcessed(Instant.now());
       } catch (Exception failure) {
