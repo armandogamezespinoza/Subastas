@@ -9,3 +9,6 @@ dist/
 uploads/
 *.log
 .DS_Store
+
+# Generated Maven wrapper PowerShell script is excluded until normalized for consistent patch checks
+subasta-backend/mvnw.cmd
