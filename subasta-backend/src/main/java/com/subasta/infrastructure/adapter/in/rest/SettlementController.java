@@ -3,7 +3,7 @@ import com.subasta.application.service.SettlementService;import com.subasta.infr
 @RestController @RequestMapping("/api/v1")public class SettlementController{
  private final SettlementService service;public SettlementController(SettlementService s){service=s;}
  @GetMapping("/awards")public List<AwardView> awards(Authentication a){return service.awards(a.getName()).stream().map(AwardView::from).toList();}
- @GetMapping("/awards/{id}")public AwardView award(@PathVariable UUID id){return AwardView.from(service.award(id));}
+ @GetMapping("/awards/{id}")public AwardView award(@PathVariable UUID id,Authentication a){return AwardView.from(service.award(id,a.getName()));}
  @PostMapping(value="/awards/{id}/no-lien-certificate",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)public AwardView noLien(@PathVariable UUID id,Authentication a,@RequestPart("file")MultipartFile f)throws IOException{return AwardView.from(service.noLien(id,a.getName(),f.getOriginalFilename(),f.getBytes()));}
  @PostMapping("/awards/{id}/reassignments")public ResponseEntity<Void> reassign(@PathVariable UUID id){service.award(id);throw new ApiException(HttpStatus.CONFLICT,"REASIGNACION_REQUIERE_MOTIVO","La reasignación requiere validación operativa y motivo documentado");}
  @PostMapping("/awards/{id}/payments")public Map<String,Object> pay(@PathVariable UUID id,Authentication a,@RequestHeader(value="Idempotency-Key",required=false)String key){return service.payment(id,a.getName(),key);}
@@ -11,7 +11,7 @@ import com.subasta.application.service.SettlementService;import com.subasta.infr
  @PostMapping("/webhooks/payments/mercadopago")public ResponseEntity<Void> mp(@RequestHeader("X-Event-Id")String event,@RequestHeader("X-Signature")String signature,@RequestBody String body){service.webhook("MERCADOPAGO",event,signature,body);return ResponseEntity.accepted().build();}
  @PostMapping("/webhooks/payments/stp")public ResponseEntity<Void> stp(@RequestHeader("X-Event-Id")String event,@RequestHeader("X-Signature")String signature,@RequestBody String body){service.webhook("STP",event,signature,body);return ResponseEntity.accepted().build();}
  @GetMapping("/treasury/disbursements")public List<Map<String,Object>> disbursements(){return service.disbursements();}
- @GetMapping("/treasury/disbursements/{id}")public Map<String,Object> disbursement(@PathVariable UUID id){return service.disbursementDetails(id);}
+ @GetMapping("/treasury/disbursements/{id}")public Map<String,Object> disbursement(@PathVariable UUID id,Authentication a){return service.disbursementDetails(id,a.getName());}
  @PostMapping(value="/treasury/disbursements/{id}/cfdi",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)public ResponseEntity<Void> cfdi(@PathVariable UUID id,Authentication a,@RequestPart("file")MultipartFile f)throws IOException{service.uploadCfdi(id,a.getName(),f.getOriginalFilename(),f.getBytes());return ResponseEntity.accepted().build();}
  @PostMapping("/treasury/disbursements/{id}/release")public ResponseEntity<Void> release(@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false)String key){service.release(id,key);return ResponseEntity.noContent().build();}
  @PostMapping("/treasury/disbursements/{id}/hold")public ResponseEntity<Void> hold(@PathVariable UUID id){service.hold(id);return ResponseEntity.noContent().build();}
