@@ -15,8 +15,6 @@
 .onboarding-dialog{overflow-x:hidden}
 .onboarding-grid{grid-template-columns:repeat(2,minmax(0,1fr));min-width:0}
 .onboarding-grid>.field{min-width:0;overflow:hidden}
-.onboarding-grid .input{height:40px;min-width:0;border-radius:6px;border-color:#e2e8f0;font-size:14px}
-.onboarding-grid .clabe-input{font-family:'JetBrains Mono',monospace;letter-spacing:.08em}
 .field-counter{justify-self:end;color:#64748b;font-size:10px;font-variant-numeric:tabular-nums}
 .error-text{color:#dc2626;font-size:11px}
 .document-dropzone-field{min-width:0}
@@ -87,7 +85,6 @@
 .registration-dialog #onboardingForm .input:focus{border-color:#1d3b6e;box-shadow:0 0 0 2px #1d3b6e1a}
 .registration-dialog #onboardingForm .input.server-field-invalid{border-color:#dc2626;background:#fffafa;box-shadow:0 0 0 2px #fee2e2}
 .registration-dialog #onboardingForm .input.server-field-invalid:focus{border-color:#b91c1c;box-shadow:0 0 0 3px #fecaca}
-.registration-dialog #onboardingForm .clabe-input{font-family:'JetBrains Mono',monospace;letter-spacing:.08em}
 .registration-dialog .button-primary{background:#1d3b6e;color:#fff}
 .registration-dialog .button-primary:hover{background:#17315d}
 .registration-dialog .field-counter,.registration-dialog .password-checklist{color:#64748b}
