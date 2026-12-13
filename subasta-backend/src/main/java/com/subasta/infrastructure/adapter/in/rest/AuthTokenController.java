@@ -1,0 +1,8 @@
+package com.subasta.infrastructure.adapter.in.rest;
+import com.subasta.application.service.AuthTokenService;import jakarta.validation.constraints.*;import java.util.Map;import org.springframework.http.*;import org.springframework.web.bind.annotation.*;
+@RestController @RequestMapping("/api/v1/auth")public class AuthTokenController{private final AuthTokenService auth;public AuthTokenController(AuthTokenService auth){this.auth=auth;}
+ @PostMapping("/tokens")public AuthTokenService.TokenResponse tokens(@jakarta.validation.Valid @RequestBody TokenRequest r){if("password".equals(r.grantType()))return auth.login(r.identifier(),r.password(),r.twoFactorCode());if("refresh_token".equals(r.grantType()))return auth.refresh(r.refreshToken());throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY,"GRANT_TYPE_INVALIDO","El tipo de concesión no es válido");}
+ @DeleteMapping("/tokens/current")public ResponseEntity<Void> logout(@RequestHeader(value="Authorization",required=false)String header){if(header==null||!header.startsWith("Bearer "))throw new ApiException(HttpStatus.UNAUTHORIZED,"TOKEN_INVALIDO","El token de acceso no es válido");auth.revoke(header.substring(7));return ResponseEntity.noContent().build();}
+ @PostMapping("/password-resets")public ResponseEntity<Map<String,String>> reset(@RequestBody ResetRequest r){auth.resetPassword(r.verifiedEmailToken(),r.newPassword());return ResponseEntity.ok(Map.of("message","La contraseña se actualizó correctamente"));}
+ public record TokenRequest(@NotBlank String grantType,String identifier,String password,String refreshToken,String twoFactorCode){}public record ResetRequest(@NotBlank String verifiedEmailToken,@Size(min=12)String newPassword){}
+}

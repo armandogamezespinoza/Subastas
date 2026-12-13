@@ -17,7 +17,8 @@ public class SecurityConfig {
     return http.csrf(csrf -> csrf.disable())
         .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(auth -> auth
-            .requestMatchers("/api/v1/health", "/api/v1/auth/**", "/api/v1/webhooks/**").permitAll()
+            .requestMatchers(HttpMethod.DELETE, "/api/v1/auth/tokens/current").authenticated()
+            .requestMatchers("/api/v1/health", "/api/v1/auth/otp/**", "/api/v1/auth/tokens", "/api/v1/auth/password-resets", "/api/v1/webhooks/**").permitAll()
             .requestMatchers(HttpMethod.GET, "/api/v1/auctions/*/events/stream", "/api/v1/lots/*/bids").authenticated()
             .requestMatchers(HttpMethod.GET, "/api/v1/catalogs/tax-regimes", "/api/v1/auctions", "/api/v1/auctions/*", "/api/v1/lots", "/api/v1/lots/*").permitAll()
             .requestMatchers(HttpMethod.GET, "/api/v1/catalogs/vehicles").authenticated()

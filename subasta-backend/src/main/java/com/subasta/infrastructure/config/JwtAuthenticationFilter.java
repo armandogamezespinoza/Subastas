@@ -16,7 +16,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
   private final JwtTokenService tokens;
-  public JwtAuthenticationFilter(JwtTokenService tokens) { this.tokens = tokens; }
+  private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+  public JwtAuthenticationFilter(JwtTokenService tokens, org.springframework.jdbc.core.JdbcTemplate jdbc) { this.tokens = tokens; this.jdbc=jdbc; }
 
   @Override protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
@@ -28,6 +29,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
           unauthorized(response);
           return;
         }
+        Integer revoked=jdbc.queryForObject("select count(*) from revoked_session where token_id=? and expires_at>?",Integer.class,claims.getId(),java.time.Instant.now());
+        if(revoked!=null&&revoked>0){unauthorized(response);return;}
         Object roleClaims = claims.get("roles");
         List<SimpleGrantedAuthority> authorities = roleClaims instanceof List<?> roles
             ? roles.stream().filter(String.class::isInstance).map(String.class::cast)
