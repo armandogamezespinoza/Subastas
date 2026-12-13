@@ -33,10 +33,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         Integer revoked=jdbc.queryForObject("select count(*) from revoked_session where token_id=? and expires_at>?",Integer.class,claims.getId(),Timestamp.from(java.time.Instant.now()));
         if(revoked!=null&&revoked>0){unauthorized(response);return;}
         Object roleClaims = claims.get("roles");
-        List<SimpleGrantedAuthority> authorities = roleClaims instanceof List<?> roles
-            ? roles.stream().filter(String.class::isInstance).map(String.class::cast)
-                .map(role -> new SimpleGrantedAuthority("ROLE_" + role)).toList()
-            : List.of();
+        java.util.Set<String> roles = new java.util.LinkedHashSet<>();
+        if(roleClaims instanceof List<?> claimRoles) claimRoles.stream().filter(String.class::isInstance).map(String.class::cast).forEach(roles::add);
+        Integer activeSeller=jdbc.queryForObject("select count(*) from onboarding_application a join users u on u.id=a.user_id where lower(u.email)=lower(?) and a.role='VENDEDOR' and a.status='ACTIVO'",Integer.class,claims.getSubject());
+        if(activeSeller!=null&&activeSeller>0) roles.add("VENDEDOR");
+        List<SimpleGrantedAuthority> authorities = roles.stream().map(role -> new SimpleGrantedAuthority("ROLE_" + role)).toList();
         var authentication = new UsernamePasswordAuthenticationToken(claims.getSubject(), null, authorities);
         SecurityContextHolder.getContext().setAuthentication(authentication);
       } catch (RuntimeException invalidToken) {

@@ -19,6 +19,7 @@ public final class OnboardingApplication {
   private Rfc rfc;
   private Curp curp;
   private Clabe clabe;
+  private String regimenFiscal;
   private Status status = Status.ENVIADO;
   private long version;
   private String depositReference;
@@ -28,28 +29,33 @@ public final class OnboardingApplication {
   private boolean active;
 
   private OnboardingApplication(UUID id, UUID userId, String folio, Role role, String legalName,
-      Rfc rfc, Curp curp, Clabe clabe) {
+      Rfc rfc, Curp curp, Clabe clabe, String regimenFiscal) {
     this.id=Objects.requireNonNull(id); this.userId=Objects.requireNonNull(userId);
     if (folio == null || !folio.matches("(?:CMP|VND)-[0-9]{4,}")) throw new IllegalArgumentException("El folio KYC no es válido");
     if (legalName == null || legalName.isBlank()) throw new IllegalArgumentException("El nombre legal es obligatorio");
     this.folio=folio; this.role=role; this.legalName=legalName.trim(); this.rfc=Objects.requireNonNull(rfc); this.curp=Objects.requireNonNull(curp); this.clabe=clabe;
+    this.regimenFiscal=regimenFiscal;
     if (role == Role.VENDEDOR && clabe == null) throw new IllegalArgumentException("El vendedor debe registrar una CLABE válida");
     if (role != Role.VENDEDOR && role != Role.COMPRADOR) throw new IllegalArgumentException("Solo comprador o vendedor puede iniciar onboarding");
   }
   public static OnboardingApplication buyer(UUID userId, String folio, String name, Rfc rfc, Curp curp) {
-    return new OnboardingApplication(UUID.randomUUID(), userId, folio, Role.COMPRADOR, name, rfc, curp, null);
+    return new OnboardingApplication(UUID.randomUUID(), userId, folio, Role.COMPRADOR, name, rfc, curp, null, null);
   }
   public static OnboardingApplication seller(UUID userId, String folio, String name, Rfc rfc, Curp curp, Clabe clabe) {
-    return new OnboardingApplication(UUID.randomUUID(), userId, folio, Role.VENDEDOR, name, rfc, curp, clabe);
+    return seller(userId,folio,name,rfc,curp,clabe,null);
+  }
+  public static OnboardingApplication seller(UUID userId, String folio, String name, Rfc rfc, Curp curp, Clabe clabe, String regimenFiscal) {
+    return new OnboardingApplication(UUID.randomUUID(), userId, folio, Role.VENDEDOR, name, rfc, curp, clabe, regimenFiscal);
   }
   public static OnboardingApplication restore(UUID id, UUID userId, String folio, Role role, String name,
       Rfc rfc, Curp curp, Clabe clabe, Status status, long version, String depositReference,
-      BigDecimal depositAmount, String depositProofKey, String trackingKey, boolean active) {
-    OnboardingApplication application = new OnboardingApplication(id, userId, folio, role, name, rfc, curp, clabe);
+      BigDecimal depositAmount, String depositProofKey, String trackingKey, boolean active, String regimenFiscal) {
+    OnboardingApplication application = new OnboardingApplication(id, userId, folio, role, name, rfc, curp, clabe, regimenFiscal);
     application.status = status; application.version = version; application.depositReference = depositReference;
     application.depositAmount = depositAmount; application.depositProofKey = depositProofKey;
     application.trackingKey = trackingKey; application.active = active; return application;
   }
+  public void markUnderReview() { if (role != Role.VENDEDOR) throw new IllegalStateException("Solo un perfil vendedor puede iniciar esta revisión"); status=Status.EN_REVISION; }
   public void decide(long expectedVersion, Decision decision, String referenceSuffix) {
     if (version != expectedVersion) throw new IllegalStateException("La solicitud cambió; vuelve a cargarla y utiliza su ETag actual");
     if (status != Status.ENVIADO && status != Status.EN_REVISION && status != Status.DEVUELTO_DATOS_FALTANTES)
@@ -98,6 +104,7 @@ public final class OnboardingApplication {
   public Rfc rfc() { return rfc; }
   public Curp curp() { return curp; }
   public Clabe clabe() { return clabe; }
+  public String regimenFiscal() { return regimenFiscal; }
   public Status status() { return status; }
   public long version() { return version; }
   public String depositReference() { return depositReference; }

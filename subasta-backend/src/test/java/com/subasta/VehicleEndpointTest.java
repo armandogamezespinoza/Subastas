@@ -30,7 +30,7 @@ class VehicleEndpointTest {
       .andExpect(status().isForbidden());
   }
   @Test void acceptsVinOnlyAfterKycDepositAndRejectsDuplicateVin() throws Exception {
-    var data="{\"email\":\"seller@example.com\",\"password\":\"PasswordSeller!2026\",\"verifiedEmailToken\":\""+tokens.issue("seller@example.com",JwtTokenService.EMAIL_VERIFIED,List.of(),600)+"\",\"nombreCompleto\":\"Vendedor Ejemplo\",\"rfc\":\"VEAA9001011A5\",\"curp\":\"VEAA900101MDFLNN07\",\"clabe\":\"032180000118359719\"}";
+    var data="{\"email\":\"seller@example.com\",\"password\":\"PasswordSeller!2026\",\"verifiedEmailToken\":\""+tokens.issue("seller@example.com",JwtTokenService.EMAIL_VERIFIED,List.of(),600)+"\",\"nombreCompleto\":\"Vendedor Ejemplo\",\"rfc\":\"VEAA9001011A5\",\"curp\":\"VEAA900101MDFLNN07\",\"clabe\":\"032180000118359719\",\"regimenFiscal\":\"601\"}";
     mvc.perform(multipart("/api/v1/onboarding/sellers").file(new MockMultipartFile("datos","datos.json","application/json",data.getBytes(StandardCharsets.UTF_8))).file(new MockMultipartFile("files","id.pdf","application/pdf","%PDF-1.4\ncontents".getBytes(StandardCharsets.US_ASCII)))).andExpect(status().isCreated());
     var id=jdbc.queryForObject("select id from onboarding_application",String.class);
     mvc.perform(patch("/api/v1/reviews/applications/"+id+"/decision").header("Authorization","Bearer "+tokens.issue("staff@example.com",JwtTokenService.ACCESS_TOKEN,List.of("CONTROLER"),600)).header("If-Match","\"0\"").contentType(MediaType.APPLICATION_JSON).content("{\"decision\":\"APROBAR\"}"));

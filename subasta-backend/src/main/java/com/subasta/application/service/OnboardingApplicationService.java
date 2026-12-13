@@ -72,18 +72,19 @@ public class OnboardingApplicationService {
     if (!email.equals(command.email())) throw forbidden("El correo del token debe coincidir exactamente con el correo del expediente");
     if (users.findByEmailIgnoreCase(email).isPresent()) throw conflict("El correo electrónico ya se encuentra registrado");
     Rfc rfc = new Rfc(command.rfc()); Curp curp = new Curp(command.curp());
-    if (applications.existsByRfc(rfc.value())) throw conflict("El RFC ya se encuentra registrado");
-    if (applications.existsByCurp(curp.value())) throw conflict("La CURP ya se encuentra registrada");
+    UUID userId = UUID.randomUUID();
+    if (applications.existsByRfcAndUserIdNot(rfc.value(),userId)) throw conflict("El RFC ya se encuentra registrado");
+    if (applications.existsByCurpAndUserIdNot(curp.value(),userId)) throw conflict("La CURP ya se encuentra registrada");
     Clabe clabe = role == Role.VENDEDOR ? new Clabe(command.clabe()) : null;
+    String regimenFiscal = role == Role.VENDEDOR ? validateRegimenFiscal(command.regimenFiscal()) : null;
     String suffix = role == Role.COMPRADOR ? "CMP" : "VND";
     Long sequence = jdbc.queryForObject("select nextval('"+(role == Role.COMPRADOR ? "buyer_folio_seq" : "seller_folio_seq")+"')", Long.class);
     String folio = suffix + "-%04d".formatted(sequence);
-    UUID userId = UUID.randomUUID();
     UserAccount user = UserAccount.registered(userId, new EmailAddress(email), passwords.encode(command.password()), role);
     userAccounts.save(user);
     OnboardingApplication application = role == Role.COMPRADOR
         ? OnboardingApplication.buyer(userId,folio,command.nombreCompleto(),rfc,curp)
-        : OnboardingApplication.seller(userId,folio,command.nombreCompleto(),rfc,curp,clabe);
+        : OnboardingApplication.seller(userId,folio,command.nombreCompleto(),rfc,curp,clabe,regimenFiscal);
     OnboardingApplicationEntity entity = applications.save(OnboardingApplicationEntity.fromDomain(application));
     if (verifiedTokens.existsById(claims.getId())) throw conflict("El token de correo ya fue utilizado");
     verifiedTokens.save(new VerifiedEmailTokenEntity(claims.getId(), email, claims.getExpiration().toInstant()));
@@ -104,11 +105,49 @@ public class OnboardingApplicationService {
     }
   }
 
+  @Transactional
+  public OnboardingApplication createSellerUpgrade(String email, SellerUpgradeCommand command, List<Upload> uploads) {
+    UserEntity user=users.findByEmailIgnoreCase(email).orElseThrow(()->notFound("No se encontró el usuario"));
+    if(!"COMPRADOR".equals(user.getRole())||!user.isActive()) throw forbidden("Debes tener una cuenta de comprador activa para solicitar el perfil vendedor");
+    OnboardingApplicationEntity buyerEntity=applications.findByUserIdAndRole(user.getId(),Role.COMPRADOR.name())
+        .orElseThrow(()->notFound("No existe un expediente comprador asociado"));
+    if(!"ACTIVO".equals(buyerEntity.getStatus())) throw forbidden("El expediente comprador debe estar activo para solicitar el perfil vendedor");
+    if(applications.findByUserIdAndRole(user.getId(),Role.VENDEDOR.name()).isPresent()) throw conflict("Ya existe una solicitud de perfil vendedor para esta cuenta");
+    if(uploads==null||uploads.isEmpty()) throw validation("Adjunta al menos un documento de soporte para el perfil vendedor");
+    OnboardingApplication buyer=buyerEntity.toDomain();
+    Rfc rfc=new Rfc(command.rfc()==null||command.rfc().isBlank()?buyer.rfc().value():command.rfc());
+    if(applications.existsByRfcAndUserIdNot(rfc.value(),user.getId())) throw conflict("El RFC ya se encuentra registrado por otra cuenta");
+    if(applications.existsByCurpAndUserIdNot(buyer.curp().value(),user.getId())) throw conflict("La CURP ya se encuentra registrada por otra cuenta");
+    Clabe clabe=new Clabe(command.clabe());
+    String regimenFiscal=validateRegimenFiscal(command.regimenFiscal());
+    Long sequence=jdbc.queryForObject("select nextval('seller_folio_seq')",Long.class);
+    String folio="VND-%04d".formatted(sequence);
+    OnboardingApplication seller=OnboardingApplication.seller(user.getId(),folio,buyer.legalName(),rfc,buyer.curp(),clabe,regimenFiscal);
+    seller.markUnderReview();
+    OnboardingApplicationEntity sellerEntity=applications.saveAndFlush(OnboardingApplicationEntity.fromDomain(seller));
+    List<String> storedKeys=new ArrayList<>();
+    try {
+      for(Upload upload:uploads) {
+        StoragePort.StoredDocument stored=storage.store(user.getId(),upload.filename(),upload.content(),upload.mediaType());
+        if(documents.existsBySha256(stored.sha256().value())) { storage.delete(stored.key()); throw conflict("El documento ya fue cargado previamente"); }
+        documents.save(new OnboardingDocumentEntity(sellerEntity.getId(),upload.filename(),classifyDocument(upload.filename()),stored));
+        storedKeys.add(stored.key());
+      }
+      return sellerEntity.toDomain();
+    } catch(RuntimeException failure) { storedKeys.forEach(storage::delete); throw failure; }
+  }
+
   @Transactional(readOnly=true)
   public OnboardingApplication getMine(String email) {
-    UUID userId = users.findByEmailIgnoreCase(email).map(UserEntity::getId)
+    UserEntity user = users.findByEmailIgnoreCase(email)
         .orElseThrow(() -> notFound("No se encontró el usuario"));
-    return applications.findByUserId(userId).map(OnboardingApplicationEntity::toDomain).orElseThrow(() -> notFound("No existe un expediente KYC asociado"));
+    return applications.findByUserIdAndRole(user.getId(),user.getRole()).map(OnboardingApplicationEntity::toDomain).orElseThrow(() -> notFound("No existe un expediente KYC asociado"));
+  }
+
+  @Transactional(readOnly=true)
+  public OnboardingApplication getSellerProfile(String email) {
+    UUID userId=users.findByEmailIgnoreCase(email).map(UserEntity::getId).orElseThrow(()->notFound("No se encontró el usuario"));
+    return applications.findByUserIdAndRole(userId,Role.VENDEDOR.name()).map(OnboardingApplicationEntity::toDomain).orElseThrow(()->notFound("Aún no has solicitado un perfil vendedor"));
   }
 
   @Transactional
@@ -132,7 +171,16 @@ public class OnboardingApplicationService {
 
   @Transactional
   public OnboardingApplication submitDeposit(String email, String tracking, Upload proof) {
-    OnboardingApplicationEntity entity=findMine(email); OnboardingApplication app=entity.toDomain();
+    return submitDeposit(email,tracking,proof,null);
+  }
+
+  @Transactional
+  public OnboardingApplication submitSellerDeposit(String email,String tracking,Upload proof) {
+    return submitDeposit(email,tracking,proof,Role.VENDEDOR);
+  }
+
+  private OnboardingApplication submitDeposit(String email,String tracking,Upload proof,Role requestedRole) {
+    OnboardingApplicationEntity entity=requestedRole==null?findMine(email):findMine(email,requestedRole); OnboardingApplication app=entity.toDomain();
     StoragePort.StoredDocument stored=storage.store(app.userId(),proof.filename(),proof.content(),proof.mediaType());
     try {
       if(documents.existsBySha256(stored.sha256().value())) throw conflict("El comprobante ya fue cargado");
@@ -261,14 +309,23 @@ public class OnboardingApplicationService {
     catch(RuntimeException invalid) { throw forbidden("El token de correo no es válido o expiró"); }
   }
   private OnboardingApplicationEntity findMine(String email) {
+    UserEntity user=users.findByEmailIgnoreCase(email).orElseThrow(()->notFound("No se encontró el usuario"));
+    return findMine(email,Role.valueOf(user.getRole()));
+  }
+  private OnboardingApplicationEntity findMine(String email,Role role) {
     UUID userId=users.findByEmailIgnoreCase(email).map(UserEntity::getId).orElseThrow(()->notFound("No se encontró el usuario"));
-    return applications.findByUserId(userId).orElseThrow(()->notFound("No existe un expediente KYC asociado"));
+    return applications.findByUserIdAndRole(userId,role.name()).orElseThrow(()->notFound("No existe un expediente KYC asociado"));
+  }
+  private String validateRegimenFiscal(String value) {
+    if(value==null||!List.of("601","603","605","606","612","626").contains(value)) throw validation("Selecciona un régimen fiscal válido");
+    return value;
   }
   private ApiException validation(String m){return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY,"REGLA_DE_NEGOCIO",m);}
   private ApiException conflict(String m){return new ApiException(HttpStatus.CONFLICT,"CONFLICTO",m);}
   private ApiException forbidden(String m){return new ApiException(HttpStatus.FORBIDDEN,"ACCESO_DENEGADO",m);}
   private ApiException notFound(String m){return new ApiException(HttpStatus.NOT_FOUND,"NO_ENCONTRADO",m);}
-  public record CreateCommand(String email,String password,String verifiedEmailToken,String nombreCompleto,String rfc,String curp,String clabe){}
+  public record CreateCommand(String email,String password,String verifiedEmailToken,String nombreCompleto,String rfc,String curp,String clabe,String regimenFiscal){}
+  public record SellerUpgradeCommand(String rfc,String clabe,String regimenFiscal){}
   public record Upload(String filename,String mediaType,byte[] content){}
   public record DocumentContent(String filename,String mediaType,byte[] content){}
   public record DocumentSummary(UUID id,String tipoDocumento,String nombreArchivo,String sha256Hash,java.time.LocalDate fechaExpiracion){}
