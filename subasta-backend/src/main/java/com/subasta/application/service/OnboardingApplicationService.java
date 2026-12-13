@@ -185,10 +185,28 @@ public class OnboardingApplicationService {
     entity.update(app); OnboardingApplicationEntity savedEntity=applications.save(entity); applications.flush(); OnboardingApplication saved=savedEntity.toDomain();
     jdbc.update("insert into review_decision_audit(id,application_id,reviewer_email,decision,reason,resulting_version,created_at) values(?,?,?,?,?,?,?)",
         UUID.randomUUID(),id,reviewerEmail,decision.name(),reason,saved.version(),Timestamp.from(Instant.now()));
+    UserEntity applicant=users.findById(saved.userId()).orElseThrow(()->notFound("No se encontró el titular del expediente"));
+    Map<String,Object> decisionPayload=new java.util.LinkedHashMap<>();
+    decisionPayload.put("to",applicant.getEmail());
+    decisionPayload.put("folio",saved.folio());
+    decisionPayload.put("legalName",saved.legalName());
+    decisionPayload.put("role",saved.role().name());
+    decisionPayload.put("decision",switch(decision) {
+      case APROBAR -> "APROBADO";
+      case VERIFICAR -> "VERIFICADO";
+      case DEVOLVER -> "DEVUELTO_POR_DATOS_FALTANTES";
+      case RECHAZAR -> "RECHAZADO";
+    });
+    decisionPayload.put("reason",reason==null?"":reason);
+    if(decision==OnboardingApplication.Decision.APROBAR||decision==OnboardingApplication.Decision.VERIFICAR) {
+      decisionPayload.put("depositReference",saved.depositReference());
+      decisionPayload.put("depositAmount",saved.depositAmount().toPlainString());
+    }
+    try { outbox.save(new OutboxEventEntity("APPLICATION_DECISION",mapper.writeValueAsString(decisionPayload),Instant.now())); }
+    catch(JsonProcessingException e) { throw new IllegalStateException("No fue posible encolar el aviso del dictamen",e); }
     if(saved.depositReference()!=null) {
-      UserEntity user=users.findById(saved.userId()).orElseThrow(()->notFound("No se encontró el titular del expediente"));
       try {
-        String payload=mapper.writeValueAsString(Map.of("to",user.getEmail(),"reference",saved.depositReference(),"amount",saved.depositAmount().toPlainString(),"folio",saved.folio()));
+        String payload=mapper.writeValueAsString(Map.of("to",applicant.getEmail(),"reference",saved.depositReference(),"amount",saved.depositAmount().toPlainString(),"folio",saved.folio()));
         outbox.save(new OutboxEventEntity("DEPOSIT_INSTRUCTIONS",payload,Instant.now()));
       } catch(Exception e) { throw new IllegalStateException("No fue posible encolar las instrucciones de depósito",e); }
     }

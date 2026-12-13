@@ -41,6 +41,26 @@ public class OutboxEmailWorker {
         } else if ("DEPOSIT_INSTRUCTIONS".equals(event.getEventType())) {
           message.setSubject("Instrucciones para tu depósito de garantía SUBASTA");
           message.setText("Expediente " + data.path("folio").asText() + ". Referencia SPEI: " + data.path("reference").asText() + ". Importe: $" + data.path("amount").asText() + " MXN.");
+        } else if ("APPLICATION_DECISION".equals(event.getEventType())) {
+          String folio=data.path("folio").asText();
+          String name=data.path("legalName").asText();
+          String decision=data.path("decision").asText();
+          String reason=data.path("reason").asText();
+          switch(decision) {
+            case "APROBADO", "VERIFICADO" -> {
+              message.setSubject("Expediente aprobado · " + folio + " | SUBASTA");
+              message.setText("Hola " + name + ",\n\nTu expediente " + folio + " fue " + ("APROBADO".equals(decision)?"aprobado":"verificado") + ". Para activar tu cuenta, realiza el depósito de garantía de $" + data.path("depositAmount").asText() + " MXN mediante SPEI con la referencia " + data.path("depositReference").asText() + ".\n\nEquipo SUBASTA");
+            }
+            case "DEVUELTO_POR_DATOS_FALTANTES" -> {
+              message.setSubject("Correcciones requeridas · expediente " + folio + " | SUBASTA");
+              message.setText("Hola " + name + ",\n\nTu expediente " + folio + " requiere correcciones antes de continuar. Motivo indicado por revisión: " + reason + "\n\nIngresa a tu cuenta para actualizar la información o los documentos.\n\nEquipo SUBASTA");
+            }
+            case "RECHAZADO" -> {
+              message.setSubject("Resolución de expediente " + folio + " | SUBASTA");
+              message.setText("Hola " + name + ",\n\nTu expediente " + folio + " fue rechazado. Motivo indicado por revisión: " + reason + "\n\nSi tienes dudas, contacta al equipo de SUBASTA.\n\nEquipo SUBASTA");
+            }
+            default -> { event.markProcessed(Instant.now()); continue; }
+          }
         } else {
           event.markProcessed(Instant.now());
           continue;

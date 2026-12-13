@@ -2,8 +2,12 @@ package com.subasta;
 
 import com.subasta.infrastructure.adapter.out.persistence.repository.*;
 import com.subasta.infrastructure.config.JwtTokenService;
+import com.subasta.infrastructure.adapter.out.messaging.OutboxEmailWorker;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,6 +19,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.reset;
+import org.mockito.ArgumentCaptor;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -26,10 +34,12 @@ class OnboardingEndpointTest {
   @Autowired OnboardingDocumentJpaRepository documents;
   @Autowired VerifiedEmailTokenJpaRepository verifiedTokens;
   @Autowired OutboxEventJpaRepository outbox;
+  @Autowired OutboxEmailWorker outboxWorker;
+  @MockBean JavaMailSender mailSender;
   @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
   private final byte[] pdf="%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF".getBytes(StandardCharsets.US_ASCII);
 
-  @BeforeEach void clear() { jdbc.update("delete from review_decision_audit"); documents.deleteAll(); applications.deleteAll(); verifiedTokens.deleteAll(); outbox.deleteAll(); users.deleteAll(); jdbc.execute("alter sequence buyer_folio_seq restart with 1"); jdbc.execute("alter sequence seller_folio_seq restart with 1"); }
+  @BeforeEach void clear() { reset(mailSender); jdbc.update("delete from review_decision_audit"); documents.deleteAll(); applications.deleteAll(); verifiedTokens.deleteAll(); outbox.deleteAll(); users.deleteAll(); jdbc.execute("alter sequence buyer_folio_seq restart with 1"); jdbc.execute("alter sequence seller_folio_seq restart with 1"); }
 
   @Test void createsBuyerWithVerifiedExactEmailAndSequentialFolio() throws Exception {
     var response = createBuyer("buyer@example.com", token("buyer@example.com"), file("id.pdf", pdf));
@@ -71,7 +81,7 @@ class OnboardingEndpointTest {
         .andExpect(status().isOk()).andExpect(header().string("ETag","\"1\""))
         .andExpect(jsonPath("$.depositReference").value(org.hamcrest.Matchers.matchesRegex("CMP-0001-[0-9]{6}")))
         .andExpect(jsonPath("$.depositAmount").value("5000.00"));
-    assertEquals(1,outbox.count());
+    assertEquals(2,outbox.count());
     mvc.perform(patch("/api/v1/reviews/applications/"+applicationId+"/decision").header("If-Match","\"0\"")
         .header("Authorization",bearer("reviewer@example.com","CONTROLER")).contentType(MediaType.APPLICATION_JSON)
         .content("{\"decision\":\"VERIFICAR\"}"))
@@ -100,6 +110,24 @@ class OnboardingEndpointTest {
         .content("{\"decision\":\"DEVOLVER\",\"reason\":\"Falta el comprobante de domicilio\"}"))
         .andExpect(status().isOk());
     assertEquals("Falta el comprobante de domicilio",jdbc.queryForObject("select reason from review_decision_audit where application_id=?",String.class,java.util.UUID.fromString(applicationId)));
+  }
+
+  @Test void rejectedApplicationSendsApplicantEmailWithFolioAndReviewerReason() throws Exception {
+    String raw=createBuyer("buyer@example.com",token("buyer@example.com"),file("id.pdf",pdf)).andReturn().getResponse().getContentAsString();
+    String applicationId=new com.fasterxml.jackson.databind.ObjectMapper().readTree(raw).get("id").asText();
+    String reason="La identificación está vencida; carga una vigente.";
+    mvc.perform(patch("/api/v1/reviews/applications/"+applicationId+"/decision").header("If-Match","\"0\"")
+        .header("Authorization",bearer("reviewer@example.com","CONTROLER")).contentType(MediaType.APPLICATION_JSON)
+        .content(new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(java.util.Map.of("decision","RECHAZAR","reason",reason))))
+        .andExpect(status().isOk());
+
+    outboxWorker.deliverPendingMessages();
+
+    ArgumentCaptor<SimpleMailMessage> mail=ArgumentCaptor.forClass(SimpleMailMessage.class);
+    verify(mailSender).send(mail.capture());
+    assertArrayEquals(new String[]{"buyer@example.com"},mail.getValue().getTo());
+    assertTrue(mail.getValue().getText().contains("CMP-0001"));
+    assertTrue(mail.getValue().getText().contains(reason));
   }
 
   @Test void documentDownloadAllowsOwnerAndStaffButRejectsOtherApplicant() throws Exception {
