@@ -26,6 +26,7 @@ import com.subasta.infrastructure.adapter.out.persistence.repository.VerifiedEma
 import com.subasta.infrastructure.config.JwtTokenService;
 import io.jsonwebtoken.Claims;
 import java.time.Instant;
+import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -147,6 +148,12 @@ public class OnboardingApplicationService {
   public OnboardingApplication getReview(UUID id) { return applications.findById(id).map(OnboardingApplicationEntity::toDomain).orElseThrow(()->notFound("No se encontró el expediente")); }
 
   @Transactional(readOnly=true)
+  public String getReviewEmail(UUID applicationId) {
+    OnboardingApplicationEntity app=applications.findById(applicationId).orElseThrow(()->notFound("No se encontró el expediente"));
+    return users.findById(app.getUserId()).map(UserEntity::getEmail).orElseThrow(()->notFound("No se encontró el titular del expediente"));
+  }
+
+  @Transactional(readOnly=true)
   public List<DocumentSummary> getReviewDocuments(UUID applicationId) {
     if (!applications.existsById(applicationId)) throw notFound("No se encontró el expediente");
     return documents.findByApplicationIdOrderByCreatedAtAsc(applicationId).stream()
@@ -167,12 +174,17 @@ public class OnboardingApplicationService {
   }
 
   @Transactional
-  public OnboardingApplication decide(UUID id,long version,OnboardingApplication.Decision decision) {
+  public OnboardingApplication decide(UUID id,long version,OnboardingApplication.Decision decision,String reviewerEmail,String reason) {
+    if ((decision==OnboardingApplication.Decision.DEVOLVER||decision==OnboardingApplication.Decision.RECHAZAR)
+        && (reason==null||reason.isBlank())) throw validation("Escribe el motivo para devolver o rechazar el expediente");
+    if (reason!=null&&reason.length()>1000) throw validation("El motivo no puede superar 1000 caracteres");
     OnboardingApplicationEntity entity=applications.findById(id).orElseThrow(()->notFound("No se encontró el expediente"));
     OnboardingApplication app=entity.toDomain();
     try { app.decide(version,decision,"%06d".formatted(random.nextInt(1_000_000))); }
     catch(IllegalStateException stale) { throw new ApiException(HttpStatus.PRECONDITION_FAILED,"ETAG_DESACTUALIZADO",stale.getMessage()); }
     entity.update(app); OnboardingApplicationEntity savedEntity=applications.save(entity); applications.flush(); OnboardingApplication saved=savedEntity.toDomain();
+    jdbc.update("insert into review_decision_audit(id,application_id,reviewer_email,decision,reason,resulting_version,created_at) values(?,?,?,?,?,?,?)",
+        UUID.randomUUID(),id,reviewerEmail,decision.name(),reason,saved.version(),Timestamp.from(Instant.now()));
     if(saved.depositReference()!=null) {
       UserEntity user=users.findById(saved.userId()).orElseThrow(()->notFound("No se encontró el titular del expediente"));
       try {

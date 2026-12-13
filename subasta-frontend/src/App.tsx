@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Activity, ArrowRight, Bell, CarFront, Check, ChevronRight, Clock3, FileCheck2, FileText, Gavel, LayoutDashboard, LogOut, Menu, Search, ShieldCheck, UploadCloud, Users, WalletCards, X } from 'lucide-react'
+import { Activity, ArrowRight, Bell, CarFront, Check, ChevronRight, Clock3, Download as DownloadIcon, ExternalLink, FileCheck2, FileText, Gavel, LayoutDashboard, LogOut, Menu, Minus, Plus, Search, ShieldCheck, UploadCloud, Users, WalletCards, X } from 'lucide-react'
 import { authorizedFetch, download, getSession, request, setSession, type Session, HttpError } from './api/client'
 import { Badge, Button, Card, Field, Input, PageTitle } from './components/ui'
 import { clabeError, distributeOtpPaste, isValidClabe, isValidCurp, isValidRfc } from './auth'
@@ -230,9 +230,164 @@ function DocumentDropzone({ files, onChange, requiredError }: { files: File[]; o
 type Onboarding={id:string;folio:string;role:string;status:string;nombreCompleto:string;rfc:string;curp:string;clabe:string|null;depositReference:string|null;depositAmount:string|null;clabeDestino:string|null;montoMxn:number|null;referenciaUnica:string|null;version:number;active:boolean}
 function OnboardingPortal({notify}:{notify:(s:string)=>void}){const qc=useQueryClient();const q=useQuery({queryKey:['onboarding'],queryFn:()=>request<Onboarding>('/onboarding/me')});const [tracking,setTracking]=useState('');const [proof,setProof]=useState<File|null>(null);const app=q.data;const send=async()=>{if(!proof)return;const form=new FormData();form.append('comprobante',proof);try{await request(`/onboarding/me/guarantee-deposits?claveRastreo=${encodeURIComponent(tracking)}`,{method:'POST',body:form});notify('Comprobante enviado para conciliación.');void qc.invalidateQueries({queryKey:['onboarding']})}catch(e){notify(e instanceof Error?e.message:'No se pudo enviar el comprobante')}};return <div className="internal-page"><PageTitle title="Mi solicitud" subtitle="Consulta el estatus de tu expediente y completa los requisitos pendientes."/><Card className="panel"><div className="panel-heading"><div><h3>Expediente {app?.folio??'—'}</h3><p>{app?.role==='VENDEDOR'?'Perfil de vendedor':'Perfil de comprador'}</p></div><Badge tone={app?.active?'green':app?.status==='RECHAZADO'?'red':'amber'}>{app?.status?.replaceAll('_',' ')??'CARGANDO'}</Badge></div>{app?.status==='ENVIADO'&&!app.active&&<div className="pending-profile-card" role="status"><b>Tu perfil aún no se encuentra activo</b><p>Uno de nosotros se comunicará contigo por correo para brindar mayor información sobre cómo activar tu cuenta.</p></div>}<div className="application-status"><div className="status-check"><Check/></div><div><b>{app?.active?'Expediente activo':app?.status==='APROBADO'||app?.status==='VERIFICADO'?'Aprobación emitida':app?.status==='DEVUELTO_DATOS_FALTANTES'?'Se requieren correcciones':'Solicitud en revisión'}</b><p>{app?.active?'Tu cuenta puede participar en SUBASTA.':app?.status==='ENVIADO'?'':'El equipo de cumplimiento notificará cualquier cambio de estatus.'}</p></div></div>{app?.referenciaUnica&&!app.active&&<div className="deposit-card"><div><small>DEPÓSITO DE GARANTÍA</small><b className="mono">{money(app.montoMxn??0)}</b></div><div><small>REFERENCIA ÚNICA</small><b className="mono">{app.referenciaUnica}</b></div><div><small>CLABE SPEI</small><b className="mono">{app.clabeDestino??'No configurada'}</b></div><Field label="Clave de rastreo SPEI"><Input className="mono" value={tracking} onChange={e=>setTracking(e.target.value)}/></Field><Field label="Comprobante"><Input type="file" accept="application/pdf,image/*" onChange={e=>setProof(e.target.files?.[0]??null)}/></Field><Button disabled={!tracking||!proof} onClick={()=>void send()}>Enviar a conciliación <ArrowRight size={14}/></Button></div>}<div className="document-upload"><div><b>Documentación complementaria</b><small>PDF, JPG o PNG · máximo 10 MB</small></div><Input type="file" accept="application/pdf,image/jpeg,image/png" onChange={e=>{const f=e.target.files?.[0];if(!f)return;if(f.size>10*1024*1024){notify('El archivo excede 10 MB.');return}const data=new FormData();data.append('file',f);void request('/onboarding/me/documents',{method:'POST',body:data}).then(()=>{notify('Documento cargado.');void qc.invalidateQueries({queryKey:['onboarding']})}).catch(err=>notify(err.message))}}/></div></Card></div>}
 type DocumentMeta={id:string;tipoDocumento:string;nombreArchivo:string;sha256Hash:string;fechaExpiracion:string|null}
-type ReviewApp={id:string;folio:string;role:string;status:string;name:string;rfc:string;curp:string;depositAmount:string|null;version:number;documents?:DocumentMeta[]}
-function Reviews({notify}:{notify:(s:string)=>void}){const qc=useQueryClient();const [selected,setSelected]=useState<ReviewApp|null>(null);const apps=useQuery({queryKey:['reviews'],queryFn:()=>request<Page<ReviewApp>>('/reviews/applications?pageNumber=1&pageSize=25')});const details=useQuery({queryKey:['review-application',selected?.id],queryFn:()=>request<ReviewApp>(`/reviews/applications/${selected?.id}`),enabled:!!selected});const kpis=useQuery({queryKey:['review-kpis'],queryFn:()=>request<{pending:number;active:number;rejected:number}>('/reviews/kpis')});const decide=useMutation({mutationFn:({id,version,value}:{id:string;version:number;value:string})=>request(`/reviews/applications/${id}/decision`,{method:'PATCH',ifMatch:String(version),body:{decision:value}}),onSuccess:()=>{notify('Dictamen guardado.');setSelected(null);void qc.invalidateQueries({queryKey:['reviews']});void qc.invalidateQueries({queryKey:['review-kpis']})},onError:e=>notify(e instanceof Error?e.message:'Error de dictamen')});return <div className="internal-page"><PageTitle title="Solicitudes KYC / KYB" subtitle="Revisa expedientes y emite dictámenes con control de versión."/><div className="kpi-grid compact-kpis">{[['Pendientes',kpis.data?.pending??'—'],['Activos',kpis.data?.active??'—'],['Rechazados',kpis.data?.rejected??'—'],['Tiempo promedio','1.4 días']].map(([a,b],i)=><Card className="kpi-card" key={a}><div className="kpi-top"><span>{a}</span><span className={`kpi-icon icon-${i}`}><Users size={17}/></span></div><b>{b}</b></Card>)}</div><Card className="panel table-panel"><div className="panel-heading"><div><h3>Bandeja de revisión</h3><p>{apps.data?.total??0} expedientes en la bandeja</p></div><button className="filter-button"><Search size={15}/> Filtrar</button></div><div className="table-scroll"><table><thead><tr><th>FOLIO</th><th>SOLICITANTE</th><th>PERFIL</th><th>ESTADO</th><th>DEPÓSITO</th><th/></tr></thead><tbody>{apps.data?.entities.map(a=><tr key={a.id}><td className="mono">{a.folio}</td><td><b>{a.name}</b><small>{a.rfc}</small></td><td>{a.role}</td><td><Badge tone={a.status==='ACTIVO'?'green':a.status==='RECHAZADO'?'red':'amber'}>{a.status}</Badge></td><td>{a.depositAmount?money(Number(a.depositAmount)):'Pendiente'}</td><td><button className="inline-link" onClick={()=>setSelected(a)}>Revisar <ArrowRight size={14}/></button></td></tr>)}</tbody></table></div></Card>{selected&&<div className="modal-backdrop"><div className="modal review-modal"><button className="modal-close" onClick={()=>setSelected(null)}><X/></button><div className="eyebrow dark"><span/> EXPEDIENTE · {selected.folio}</div><h2>{selected.name}</h2><p>{selected.role} · Versión {selected.version}</p><div className="review-split"><div className="doc-list"><h3>Documentos ({details.data?.documents?.length??0})</h3>{details.data?.documents?.map(doc=><div className="doc-entry" key={doc.id}><FileCheck2 size={17}/><span><b>{doc.nombreArchivo}</b><small>{doc.tipoDocumento} · SHA-256 {doc.sha256Hash.slice(0,16)}… · vence {doc.fechaExpiracion??"Sin expiración"}</small><a href={`${import.meta.env.VITE_API_BASE_URL??"/api/v1"}/reviews/documents/${doc.id}/content`} onClick={async e=>{e.preventDefault();try{const blob=await download(`/reviews/documents/${doc.id}/content`);const url=URL.createObjectURL(blob);window.open(url,"_blank","noopener");window.setTimeout(()=>URL.revokeObjectURL(url),60000)}catch(err){notify(err instanceof Error?err.message:"Error al abrir documento")}}}>Abrir visor autenticado</a></span></div>)}</div><div className="doc-viewer"><div><FileCheck2 size={34}/><b>{details.isLoading?"Cargando expediente":"Visor seguro"}</b><small>Contenido autenticado con control de acceso</small></div></div></div><div className="review-actions"><Button variant="secondary" onClick={()=>decide.mutate({id:selected.id,version:selected.version,value:'DEVOLVER'})}>Solicitar subsanación</Button><Button variant="danger" onClick={()=>decide.mutate({id:selected.id,version:selected.version,value:'RECHAZAR'})}>Rechazar</Button><Button onClick={()=>decide.mutate({id:selected.id,version:selected.version,value:selected.role==='COMPRADOR'?'VERIFICAR':'APROBAR'})}>{selected.role==='COMPRADOR'?'Verificar comprador':'Aprobar vendedor'} <Check size={15}/></Button></div></div></div>}</div>}
+type ReviewApp = {
+  id: string; userId: string; folio: string; role: string; status: string; name: string; email?: string | null
+  rfc: string; curp: string; clabe?: string | null; depositReference: string | null; depositAmount: string | null
+  depositProofSubmitted?: boolean; version: number; active: boolean; documents?: DocumentMeta[]
+}
+type ReviewDecision = 'DEVOLVER' | 'RECHAZAR' | 'VERIFICAR' | 'APROBAR'
 
+function Reviews({ notify }: { notify: (s: string) => void }) {
+  const qc = useQueryClient()
+  const [selected, setSelected] = useState<ReviewApp | null>(null)
+  const [reasonAction, setReasonAction] = useState<'DEVOLVER' | 'RECHAZAR' | null>(null)
+  const [reason, setReason] = useState('')
+  const [feedback, setFeedback] = useState('')
+  const [activeDocumentId, setActiveDocumentId] = useState<string | null>(null)
+  const apps = useQuery({ queryKey: ['reviews'], queryFn: () => request<Page<ReviewApp>>('/reviews/applications?pageNumber=1&pageSize=25') })
+  const details = useQuery({ queryKey: ['review-application', selected?.id], queryFn: () => request<ReviewApp>(`/reviews/applications/${selected?.id}`), enabled: !!selected })
+  const kpis = useQuery({ queryKey: ['review-kpis'], queryFn: () => request<{ pending: number; active: number; rejected: number }>('/reviews/kpis') })
+  const documents = details.data?.documents ?? EMPTY_REVIEW_DOCUMENTS
+  useEffect(() => {
+    if (!documents.length) { setActiveDocumentId(null); return }
+    if (!activeDocumentId || !documents.some(doc => doc.id === activeDocumentId)) setActiveDocumentId(documents[0].id)
+  }, [documents, activeDocumentId])
+  const clearModal = () => { setSelected(null); setReasonAction(null); setReason(''); setFeedback(''); setActiveDocumentId(null) }
+  const decide = useMutation({
+    mutationFn: ({ id, version, decision, reason: decisionReason }: { id: string; version: number; decision: ReviewDecision; reason?: string }) =>
+      request<ReviewApp>(`/reviews/applications/${id}/decision`, { method: 'PATCH', ifMatch: String(version), body: { decision, reason: decisionReason ?? null } }),
+    onSuccess: (_data, variables) => {
+      const message = variables.decision === 'DEVOLVER' ? 'La solicitud volvió al solicitante con el motivo registrado.'
+        : variables.decision === 'RECHAZAR' ? 'El expediente fue rechazado y el motivo quedó registrado.' : 'El dictamen se guardó correctamente.'
+      notify(message)
+      clearModal()
+      void qc.invalidateQueries({ queryKey: ['reviews'] })
+      void qc.invalidateQueries({ queryKey: ['review-kpis'] })
+    },
+    onError: error => setFeedback(error instanceof Error ? error.message : 'No se pudo guardar el dictamen. Intenta de nuevo.'),
+  })
+  const reconcile = useMutation({
+    mutationFn: (id: string) => request<ReviewApp>(`/reviews/applications/${id}/deposit-reconciliation`, { method: 'PATCH' }),
+    onSuccess: () => {
+      setFeedback('Depósito conciliado. El perfil quedó activo.')
+      notify('Depósito conciliado y perfil activado.')
+      void qc.invalidateQueries({ queryKey: ['review-application', selected?.id] })
+      void qc.invalidateQueries({ queryKey: ['reviews'] })
+      void qc.invalidateQueries({ queryKey: ['review-kpis'] })
+    },
+    onError: error => setFeedback(error instanceof Error ? error.message : 'No se pudo conciliar el depósito.'),
+  })
+  const saveExpiration = useMutation({
+    mutationFn: ({ id, expiration }: { id: string; expiration: string | null }) => request<void>(`/reviews/documents/${id}/expiration`, { method: 'PATCH', body: { expiration } }),
+    onSuccess: () => {
+      setFeedback('La vigencia del documento se guardó.')
+      void qc.invalidateQueries({ queryKey: ['review-application', selected?.id] })
+    },
+    onError: error => setFeedback(error instanceof Error ? error.message : 'No se pudo guardar la vigencia.'),
+  })
+  const openReview = (app: ReviewApp) => {
+    setSelected(app)
+    setReasonAction(null)
+    setReason('')
+    setFeedback('')
+    setActiveDocumentId(null)
+  }
+  const confirmReasonDecision = () => {
+    if (!selected || !details.data || !reasonAction || !reason.trim()) return
+    decide.mutate({ id: selected.id, version: details.data.version, decision: reasonAction, reason: reason.trim() })
+  }
+  const statusLabel = (status: string) => ({
+    ENVIADO: 'Enviado', EN_REVISION: 'En revisión', DEVUELTO_DATOS_FALTANTES: 'Correcciones solicitadas',
+    APROBADO: 'Aprobado', VERIFICADO: 'Verificado', ACTIVO: 'Activo', RECHAZADO: 'Rechazado',
+  }[status] ?? status.replaceAll('_', ' '))
+  const statusTone = (status: string): 'red' | 'green' | 'amber' => status === 'RECHAZADO' ? 'red' : status === 'ACTIVO' ? 'green' : 'amber'
+  const activeDocument = documents.find(doc => doc.id === activeDocumentId) ?? null
+  const canReview = !!details.data && ['ENVIADO', 'EN_REVISION', 'DEVUELTO_DATOS_FALTANTES'].includes(details.data.status)
+  const hasDepositProof = details.data?.depositProofSubmitted ?? documents.some(doc => doc.tipoDocumento === 'COMPROBANTE_DEPOSITO')
+  const depositState = !details.data ? 'Cargando estado del depósito'
+    : details.data.active ? 'Conciliado · perfil activo'
+    : ['APROBADO', 'VERIFICADO'].includes(details.data.status) ? hasDepositProof ? 'Comprobante recibido · pendiente de conciliación' : 'Pendiente de comprobante'
+    : details.data.depositReference ? 'Instrucciones de depósito emitidas' : 'Pendiente de dictamen'
+
+  return <div className="internal-page">
+    <PageTitle title="Solicitudes KYC / KYB" subtitle="Revisa los datos, consulta los documentos y registra un dictamen."/>
+    <div className="kpi-grid compact-kpis">{[['Pendientes', kpis.data?.pending ?? '—'], ['Activos', kpis.data?.active ?? '—'], ['Rechazados', kpis.data?.rejected ?? '—'], ['Tiempo promedio', '1.4 días']].map(([title, value], index) => <Card className="kpi-card" key={title}><div className="kpi-top"><span>{title}</span><span className={`kpi-icon icon-${index}`}><Users size={17}/></span></div><b>{value}</b></Card>)}</div>
+    <Card className="panel table-panel"><div className="panel-heading"><div><h3>Bandeja de revisión</h3><p>{apps.data?.total ?? 0} expedientes en la bandeja</p></div><button className="filter-button"><Search size={15}/> Filtrar</button></div>
+      <div className="table-scroll"><table><thead><tr><th>FOLIO</th><th>SOLICITANTE</th><th>PERFIL</th><th>ESTADO</th><th>DEPÓSITO</th><th/></tr></thead><tbody>{apps.data?.entities.map(app => <tr key={app.id}><td className="mono">{app.folio}</td><td><b>{app.name}</b><small>{app.email ?? 'Correo disponible al abrir el expediente'}</small></td><td>{app.role === 'COMPRADOR' ? 'Comprador' : app.role === 'VENDEDOR' ? 'Vendedor' : app.role}</td><td><Badge tone={statusTone(app.status)}>{statusLabel(app.status)}</Badge></td><td>{app.depositAmount ? money(Number(app.depositAmount)) : 'Pendiente'}</td><td><button className="inline-link" onClick={() => openReview(app)}>Revisar <ArrowRight size={14}/></button></td></tr>)}</tbody></table></div>
+    </Card>
+    {selected && <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) clearModal() }}><div className="modal review-modal review-modal-ready" role="dialog" aria-modal="true" aria-labelledby="review-title">
+      <button className="modal-close" aria-label="Cerrar expediente" onClick={clearModal}><X/></button>
+      <div className="review-header"><div><div className="review-overline">EXPEDIENTE · {details.data?.folio ?? selected.folio}</div><h2 id="review-title">{details.data?.name ?? selected.name}</h2><p>{details.data?.email ?? 'Cargando correo'} · {details.data?.role === 'VENDEDOR' ? 'Perfil vendedor' : 'Perfil comprador'} · Versión {details.data?.version ?? selected.version}</p></div><Badge tone={statusTone(details.data?.status ?? selected.status)}>{statusLabel(details.data?.status ?? selected.status)}</Badge></div>
+      {details.isLoading ? <div className="review-loading">Cargando ficha y documentos…</div> : details.error ? <div className="review-feedback is-error">{details.error instanceof Error ? details.error.message : 'No se pudo cargar el expediente.'}</div> : details.data && <>
+        <section className="review-check-grid" aria-label="Datos para cotejo">
+          <div><small>CURP</small><b className="mono">{details.data.curp}</b></div>
+          <div><small>RFC</small><b className="mono">{details.data.rfc}</b></div>
+          <div><small>CLABE</small><b className="mono">{details.data.clabe || 'No registrada'}</b></div>
+          <div className="review-deposit"><small>DEPÓSITO DE GARANTÍA</small><b>{details.data.depositAmount ? money(Number(details.data.depositAmount)) : 'Aún sin instrucciones'}</b><span>{details.data.depositReference ? `Referencia ${details.data.depositReference}` : 'Sin referencia'}</span><em>{depositState}</em>{!details.data.active && hasDepositProof && ['APROBADO', 'VERIFICADO'].includes(details.data.status) && <Button className="reconcile-button" disabled={reconcile.isPending} onClick={() => { setFeedback(''); reconcile.mutate(details.data!.id) }}>{reconcile.isPending ? 'Conciliando…' : 'Conciliar depósito'}</Button>}</div>
+        </section>
+        <div className="review-split review-workspace"><section className="doc-list review-documents"><div className="review-section-heading"><h3>Documentos</h3><span>{documents.length} {documents.length === 1 ? 'archivo' : 'archivos'}</span></div>
+          {documents.map(doc => <ReviewDocumentCard key={doc.id} doc={doc} active={activeDocumentId === doc.id} saving={saveExpiration.isPending && saveExpiration.variables?.id === doc.id} onSelect={() => { setFeedback(''); setActiveDocumentId(doc.id) }} onSave={expiration => { setFeedback(''); saveExpiration.mutate({ id: doc.id, expiration }) }}/>) }
+          {!documents.length && <div className="review-no-documents">Este expediente no tiene archivos adjuntos.</div>}
+        </section>
+        <ReviewDocumentViewer key={selected.id} doc={activeDocument} hasDocuments={documents.length > 0}/></div>
+      </>}
+      {feedback && <div className={`review-feedback ${feedback.startsWith('No se pudo') || feedback.includes('HTTP') ? 'is-error' : 'is-success'}`} role="status">{feedback}</div>}
+      {details.data && <div className="review-actions">
+        {reasonAction ? <div className="decision-reason-panel"><label htmlFor="review-reason">{reasonAction === 'DEVOLVER' ? 'Motivo de subsanación' : 'Motivo de rechazo'} <span>Obligatorio</span></label><textarea id="review-reason" maxLength={1000} rows={3} value={reason} onChange={event => setReason(event.target.value)} placeholder={reasonAction === 'DEVOLVER' ? 'Indica qué documento o dato debe corregirse.' : 'Explica por qué se rechaza el expediente.'}/><div className="decision-reason-footer"><small>{reason.length}/1000</small><button className="text-button review-cancel" onClick={() => { setReasonAction(null); setReason('') }}>Cancelar</button><Button variant={reasonAction === 'RECHAZAR' ? 'danger' : 'primary'} disabled={!reason.trim() || decide.isPending} onClick={confirmReasonDecision}>{decide.isPending ? 'Guardando…' : reasonAction === 'DEVOLVER' ? 'Confirmar subsanación' : 'Confirmar rechazo'}</Button></div></div> : canReview && <>
+          <Button variant="secondary" onClick={() => { setFeedback(''); setReasonAction('DEVOLVER') }}>Solicitar subsanación</Button><Button variant="danger" onClick={() => { setFeedback(''); setReasonAction('RECHAZAR') }}>Rechazar</Button>
+          <Button disabled={decide.isPending} onClick={() => decide.mutate({ id: selected.id, version: details.data!.version, decision: details.data!.role === 'COMPRADOR' ? 'VERIFICAR' : 'APROBAR' })}>{details.data.role === 'COMPRADOR' ? 'Verificar comprador' : 'Aprobar vendedor'} <Check size={15}/></Button>
+        </>}
+      </div>}
+    </div></div>}
+  </div>
+}
+
+const documentLabels: Record<string, string> = {
+  IDENTIFICACION: 'Identificación oficial', COMPROBANTE_DOMICILIO: 'Comprobante de domicilio',
+  CONSTANCIA_FISCAL: 'Constancia fiscal', ESTADO_CUENTA: 'Estado de cuenta',
+  COMPROBANTE_DEPOSITO: 'Comprobante de depósito', DOCUMENTO_KYC: 'Documento de identidad',
+}
+const EMPTY_REVIEW_DOCUMENTS: DocumentMeta[] = []
+function humanDocumentType(value: string) { return documentLabels[value] ?? value.replaceAll('_', ' ').toLowerCase().replace(/^./, letter => letter.toUpperCase()) }
+function cleanDocumentName(value: string) { return value.replace(/^.*[\\/]/, '').replace(/[_]+/g, ' ').trim() }
+
+function ReviewDocumentCard({ doc, active, saving, onSelect, onSave }: { doc: DocumentMeta; active: boolean; saving: boolean; onSelect: () => void; onSave: (expiration: string | null) => void }) {
+  const [expiration, setExpiration] = useState(doc.fechaExpiracion ?? '')
+  useEffect(() => setExpiration(doc.fechaExpiracion ?? ''), [doc.fechaExpiracion])
+  const selectOnKeyboard = (event: React.KeyboardEvent<HTMLDivElement>) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSelect() } }
+  return <div className={`review-document-card ${active ? 'is-active' : ''}`} role="button" tabIndex={0} aria-pressed={active} onClick={onSelect} onKeyDown={selectOnKeyboard}>
+    <div className="review-document-main"><FileCheck2 size={18}/><div className="review-document-copy"><b>{cleanDocumentName(doc.nombreArchivo)}</b><span>{humanDocumentType(doc.tipoDocumento)}</span></div><Badge tone={doc.fechaExpiracion ? 'amber' : 'green'}>{doc.fechaExpiracion ?? 'Sin expiración'}</Badge></div>
+    <div className="review-expiration-control" onClick={event => event.stopPropagation()}><label htmlFor={`expiration-${doc.id}`}>Vigencia</label><input id={`expiration-${doc.id}`} type="date" value={expiration} onChange={event => setExpiration(event.target.value)}/><Button variant="secondary" disabled={saving || expiration === (doc.fechaExpiracion ?? '')} onClick={() => onSave(expiration || null)}>{saving ? 'Guardando…' : 'Guardar fecha'}</Button></div>
+    <details className="review-hash-details" onClick={event => event.stopPropagation()}><summary>Ver huella del archivo</summary><code>SHA-256 · {doc.sha256Hash}</code></details>
+  </div>
+}
+
+function ReviewDocumentViewer({ doc, hasDocuments }: { doc: DocumentMeta | null; hasDocuments: boolean }) {
+  const [url, setUrl] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [zoom, setZoom] = useState(1)
+  useEffect(() => {
+    if (!doc) { setUrl(null); setError(''); return }
+    let cancelled = false
+    let objectUrl: string | null = null
+    setUrl(null); setError(''); setLoading(true); setZoom(1)
+    void download(`/reviews/documents/${doc.id}/content`).then(blob => {
+      objectUrl = URL.createObjectURL(blob)
+      if (cancelled) URL.revokeObjectURL(objectUrl)
+      else setUrl(objectUrl)
+    }).catch(reason => { if (!cancelled) setError(reason instanceof Error ? reason.message : 'No se pudo cargar el documento.') })
+      .finally(() => { if (!cancelled) setLoading(false) })
+    return () => { cancelled = true; if (objectUrl) URL.revokeObjectURL(objectUrl) }
+  }, [doc?.id])
+  const isPdf = doc?.nombreArchivo.toLowerCase().endsWith('.pdf')
+  const isImage = !!doc?.nombreArchivo.toLowerCase().match(/\.(png|jpe?g)$/)
+  return <section className="doc-viewer review-preview" aria-label="Vista previa del documento">
+    {doc ? <><div className="review-preview-toolbar"><div><b>{cleanDocumentName(doc.nombreArchivo)}</b><span>{humanDocumentType(doc.tipoDocumento)}</span></div>{url && <div className="review-preview-actions"><button title="Reducir zoom" aria-label="Reducir zoom" onClick={() => setZoom(value => Math.max(.6, value - .2))}><Minus size={15}/></button><span>{Math.round(zoom * 100)}%</span><button title="Aumentar zoom" aria-label="Aumentar zoom" onClick={() => setZoom(value => Math.min(2.4, value + .2))}><Plus size={15}/></button><button title="Abrir en otra pestaña" aria-label="Abrir en otra pestaña" onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}><ExternalLink size={15}/></button><a title="Descargar documento" aria-label="Descargar documento" href={url} download={cleanDocumentName(doc.nombreArchivo)}><DownloadIcon size={15}/></a></div>}</div>
+      <div className="review-preview-canvas">{loading && <div className="review-preview-state">Cargando documento…</div>}{error && <div className="review-preview-state is-error">{error}</div>}{url && isPdf && <iframe title={cleanDocumentName(doc.nombreArchivo)} src={url} style={{ transform: `scale(${zoom})`, transformOrigin: 'top left', width: `${100 / zoom}%`, height: `${100 / zoom}%` }} />}{url && isImage && <img src={url} alt={cleanDocumentName(doc.nombreArchivo)} style={{ transform: `scale(${zoom})` }} />}{url && !isPdf && !isImage && <div className="review-preview-state">No se puede mostrar este formato en la vista previa. Descarga el archivo para consultarlo.</div>}</div>
+    </> : hasDocuments ? <div className="review-preview-state">Selecciona un documento para ver su contenido.</div> : <div className="review-preview-empty"><FileText size={36}/><b>Este expediente no tiene archivos</b><span>Los documentos aparecerán aquí cuando estén disponibles.</span></div>}
+  </section>
+}
 function Units({role,notify}:{role:string;notify:(s:string)=>void}){const qc=useQueryClient();const [vin,setVin]=useState('');const [description,setDescription]=useState('');const [unit,setUnit]=useState('');const q=useQuery({queryKey:['vehicles'],queryFn:()=>request<Page<Record<string,unknown>>>(`${role==='VENDEDOR'?'/vehicles':'/reviews/units'}?pageNumber=1&pageSize=50`)});const reviewDetail=useQuery({queryKey:['review-unit',unit],queryFn:()=>request<{documents:DocumentMeta[]}>(`/reviews/units/${unit}`),enabled:!!unit&&role!=='VENDEDOR'});const catalogs=useQuery({queryKey:['catalogs'],queryFn:()=>request<Page<string>>('/catalogs/vehicles?pageNumber=1&pageSize=50')});const create=useMutation({mutationFn:()=>request('/vehicles',{method:'POST',body:{vin,description}}),onSuccess:()=>{notify('Unidad creada como borrador.');setVin('');setDescription('');void qc.invalidateQueries({queryKey:['vehicles']})},onError:e=>notify(e.message)});const act=async(path:string,method:string,body?:unknown)=>{try{await request(path,{method,body});notify('Cambios guardados.');void qc.invalidateQueries({queryKey:['vehicles']})}catch(e){notify(e instanceof Error?e.message:'Error')}};const records=q.data?.entities??[];const slots=['FRENTE','TRASERA','COSTADO_IZQ','COSTADO_DER','INTERIOR_DEL','INTERIOR_TRAS','TABLERO','MOTOR','BATERIA','LLANTA_1','LLANTA_2','LLANTA_3','LLANTA_4','NUMERO_SERIE'];return <div className="internal-page"><PageTitle title={role==='VENDEDOR'?'Gestión de unidades':'Revisión de unidades'} subtitle="Inventario, documentos y material fotográfico obligatorio."/><Card className="panel"><div className="panel-heading"><div><h3>{role==='VENDEDOR'?'Registrar una unidad':'Unidades en revisión'}</h3><p>El VIN se valida en el servidor y cada cambio conserva trazabilidad.</p></div><CarFront size={19}/></div>{role==='VENDEDOR'&&<div className="unit-create"><Field label="VIN (17 caracteres)"><Input className="mono" maxLength={17} value={vin} onChange={e=>setVin(e.target.value.toUpperCase())} placeholder="1HGBH41JXMN109186"/></Field><Field label="Descripción"><Input value={description} onChange={e=>setDescription(e.target.value)} placeholder="Marca, modelo, año y condiciones"/></Field><Field label="Categoría"><select className="input"><option>Selecciona</option>{catalogs.data?.entities.map(c=><option key={c}>{c}</option>)}</select></Field><Button disabled={vin.length!==17||!description} onClick={()=>create.mutate()}>Crear borrador <ArrowRight size={14}/></Button></div>}<div className="table-scroll"><table><thead><tr><th>VIN</th><th>DESCRIPCIÓN</th><th>ESTADO</th><th>FOTOS</th><th/></tr></thead><tbody>{records.map((raw,i)=>{const v=raw as {id?:string;vin?:string;description?:string;status?:string;photos?:unknown[]};return <tr key={v.id??i}><td className="mono">{v.vin}</td><td>{v.description||'—'}</td><td><Badge tone={v.status==='APROBADO'?'green':v.status==='RECHAZADO'?'red':'amber'}>{v.status??'BORRADOR'}</Badge></td><td>{v.photos?.length??0} / 14</td><td>{role==='VENDEDOR'?<button className="inline-link" onClick={()=>setUnit(v.id??'')}>Completar expediente <ArrowRight size={13}/></button>:<><button className="inline-link" onClick={()=>setUnit(v.id??'')}>Ver documentos <ArrowRight size={13}/></button><Button variant="secondary" onClick={()=>void act(`/reviews/units/${v.id}/decision`,'PATCH',{approved:false})}>Devolver</Button> <Button onClick={()=>void act(`/reviews/units/${v.id}/decision`,'PATCH',{approved:true})}>Aprobar</Button></>}</td></tr>})}</tbody></table></div></Card>{unit&&<div className="modal-backdrop"><div className="modal unit-modal"><button className="modal-close" onClick={()=>setUnit('')}><X/></button><div className="eyebrow dark"><span/> EXPEDIENTE DE UNIDAD</div><h2>Documentos y fotografías</h2><p>Factura PDF y catorce fotografías obligatorias.</p>{role==='VENDEDOR'?<><Field label="Factura (PDF)"><Input type="file" accept="application/pdf" onChange={e=>{const f=e.target.files?.[0];if(f){const d=new FormData();d.append('file',f);void act(`/vehicles/${unit}/invoice`,'POST',d)}}}/></Field><div className="photo-matrix">{['Frontal','Trasera','Lateral izq.','Lateral der.','Frontal ¾ izq.','Frontal ¾ der.','Trasera ¾ izq.','Trasera ¾ der.','Interior frontal','Interior trasero','Tablero / odómetro','Motor','VIN visible','Daños / detalles'].map((label,i)=><label className="photo-slot" key={label}><span>{String(i+1).padStart(2,'0')}</span><b>{label}</b><small>Agregar foto</small><Input type="file" accept="image/*" onChange={e=>{const f=e.target.files?.[0];if(f){const d=new FormData();d.append('file',f);void act(`/vehicles/${unit}/photos/${slots[i]}`,'PUT',d)}}}/></label>)}</div><Button className="full-width" onClick={()=>void act(`/vehicles/${unit}/submissions`,'POST')}>Enviar a revisión <ArrowRight size={15}/></Button></>:<div className="doc-list"><h3>Documentos de la unidad</h3>{reviewDetail.data?.documents.map(doc=><div className="doc-entry" key={doc.id}><FileCheck2 size={17}/><span><b>{doc.nombreArchivo}</b><small>{doc.tipoDocumento} · SHA-256 {doc.sha256Hash.slice(0,16)}…</small><a href="#documento" onClick={async e=>{e.preventDefault();try{const blob=await download(`/reviews/documents/${doc.id}/content`);const url=URL.createObjectURL(blob);window.open(url,"_blank","noopener");window.setTimeout(()=>URL.revokeObjectURL(url),60000)}catch(err){notify(err instanceof Error?err.message:"No se pudo abrir el documento")}}}>Abrir visor autenticado</a></span></div>)}</div>}</div></div>}</div>}
 
 function Treasury({notify}:{notify:(s:string)=>void}){const qc=useQueryClient();const q=useQuery({queryKey:['disbursements'],queryFn:()=>request<Page<Record<string,unknown>>>('/treasury/disbursements?pageNumber=1&pageSize=50')});const rows=q.data?.entities??[];const upload=async(id:string,file:File)=>{const d=new FormData();d.append('file',file);await request(`/treasury/disbursements/${id}/cfdi`,{method:'POST',body:d});notify('CFDI recibido.');void qc.invalidateQueries({queryKey:['disbursements']})};const release=async(id:string)=>{await request(`/treasury/disbursements/${id}/release`,{method:'POST',idempotent:true});notify('Dispersión liberada.');void qc.invalidateQueries({queryKey:['disbursements']})};return <div className="internal-page"><PageTitle title="Tesorería y dispersiones" subtitle="Control de CFDI, liberaciones y conciliación de pagos."/><div className="kpi-grid compact-kpis">{[['Pendientes CFDI',rows.filter(r=>r.status==='PENDIENTE_CFDI_VENDEDOR').length],['Listas',rows.filter(r=>r.status==='LISTA_PARA_DISPERSION').length],['Liberadas',rows.filter(r=>r.status==='LIBERADA').length],['Saldo operativo',money(0)]].map(([a,b],i)=><Card className="kpi-card" key={a}><div className="kpi-top"><span>{a}</span><span className={`kpi-icon icon-${i}`}><WalletCards size={17}/></span></div><b>{b}</b></Card>)}</div><Card className="panel table-panel"><div className="panel-heading"><div><h3>Dispersión de vendedores</h3><p>Estados con trazabilidad financiera.</p></div></div><div className="table-scroll"><table><thead><tr><th>ADJUDICACIÓN</th><th>MONTO NETO</th><th>ESTADO</th><th>CFDI</th><th>OPERACIÓN</th></tr></thead><tbody>{rows.map((raw,i)=>{const r=raw as {id?:string;awardId?:string;amount?:number;status?:string};return <tr key={r.id??i}><td className="mono">{r.awardId??r.id}</td><td className="mono">{money(r.amount)}</td><td><Badge tone={r.status==='LIBERADA'?'green':'amber'}>{r.status}</Badge></td><td>{r.status==='PENDIENTE_CFDI_VENDEDOR'?<Input type="file" accept="application/pdf,.xml" onChange={e=>e.target.files?.[0]&&void upload(r.id??'',e.target.files[0]).catch(x=>notify(x.message))}> </Input>:<span className="muted">Recibido</span>}</td><td>{r.status==='LISTA_PARA_DISPERSION'&&<Button onClick={()=>void release(r.id??'').catch(e=>notify(e.message))}>Liberar <ArrowRight size={13}/></Button>}</td></tr>})}</tbody></table>{!rows.length&&<div className="empty-inline">No hay dispersiones en la bandeja.</div>}</div></Card></div>}

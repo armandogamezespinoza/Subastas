@@ -29,7 +29,7 @@ class OnboardingEndpointTest {
   @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
   private final byte[] pdf="%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF".getBytes(StandardCharsets.US_ASCII);
 
-  @BeforeEach void clear() { documents.deleteAll(); applications.deleteAll(); verifiedTokens.deleteAll(); outbox.deleteAll(); users.deleteAll(); jdbc.execute("alter sequence buyer_folio_seq restart with 1"); jdbc.execute("alter sequence seller_folio_seq restart with 1"); }
+  @BeforeEach void clear() { jdbc.update("delete from review_decision_audit"); documents.deleteAll(); applications.deleteAll(); verifiedTokens.deleteAll(); outbox.deleteAll(); users.deleteAll(); jdbc.execute("alter sequence buyer_folio_seq restart with 1"); jdbc.execute("alter sequence seller_folio_seq restart with 1"); }
 
   @Test void createsBuyerWithVerifiedExactEmailAndSequentialFolio() throws Exception {
     var response = createBuyer("buyer@example.com", token("buyer@example.com"), file("id.pdf", pdf));
@@ -83,6 +83,23 @@ class OnboardingEndpointTest {
         .header("Authorization",bearer("counter@example.com","CONTADOR")))
         .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(true));
     assertTrue(users.findByEmailIgnoreCase("buyer@example.com").orElseThrow().isActive());
+  }
+
+  @Test void reviewDetailIncludesContactAndBankDataAndDecisionNeedsReasonForReturn() throws Exception {
+    String raw=createBuyer("buyer@example.com",token("buyer@example.com"),file("id.pdf",pdf)).andReturn().getResponse().getContentAsString();
+    String applicationId=new com.fasterxml.jackson.databind.ObjectMapper().readTree(raw).get("id").asText();
+    mvc.perform(get("/api/v1/reviews/applications/"+applicationId).header("Authorization",bearer("reviewer@example.com","CONTROLER")))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.email").value("buyer@example.com"))
+        .andExpect(jsonPath("$.clabe").value(org.hamcrest.Matchers.nullValue())).andExpect(jsonPath("$.depositProofSubmitted").value(false));
+    mvc.perform(patch("/api/v1/reviews/applications/"+applicationId+"/decision").header("If-Match","\"0\"")
+        .header("Authorization",bearer("reviewer@example.com","CONTROLER")).contentType(MediaType.APPLICATION_JSON)
+        .content("{\"decision\":\"DEVOLVER\",\"reason\":\"\"}"))
+        .andExpect(status().isUnprocessableEntity());
+    mvc.perform(patch("/api/v1/reviews/applications/"+applicationId+"/decision").header("If-Match","\"0\"")
+        .header("Authorization",bearer("reviewer@example.com","CONTROLER")).contentType(MediaType.APPLICATION_JSON)
+        .content("{\"decision\":\"DEVOLVER\",\"reason\":\"Falta el comprobante de domicilio\"}"))
+        .andExpect(status().isOk());
+    assertEquals("Falta el comprobante de domicilio",jdbc.queryForObject("select reason from review_decision_audit where application_id=?",String.class,java.util.UUID.fromString(applicationId)));
   }
 
   @Test void documentDownloadAllowsOwnerAndStaffButRejectsOtherApplicant() throws Exception {
