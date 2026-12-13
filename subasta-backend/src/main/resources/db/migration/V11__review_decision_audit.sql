@@ -1,4 +1,4 @@
-CREATE TABLE review_decision_audit (
+CREATE TABLE IF NOT EXISTS review_decision_audit (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   application_id UUID NOT NULL REFERENCES onboarding_application(id),
   reviewer_email VARCHAR(320) NOT NULL,
@@ -8,5 +8,5 @@ CREATE TABLE review_decision_audit (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-CREATE INDEX review_decision_audit_application_idx
+CREATE INDEX IF NOT EXISTS review_decision_audit_application_idx
   ON review_decision_audit(application_id, created_at DESC);
