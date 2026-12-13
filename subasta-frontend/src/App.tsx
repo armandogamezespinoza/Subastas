@@ -13,6 +13,18 @@ type Lot = { id: string; auctionId: string; unitId: string; status: string; star
 type Auction = { id: string; name: string; status: string; startsAt: string; closesAt: string }
 type Me = { id: string; email: string; role: string; status: string; active: boolean; emailVerified: boolean }
 type Bid = { id: string; amount: number; placedAt: string; voided: boolean }
+const MEXICAN_LOCATIONS: Record<string, string[]> = {
+  Aguascalientes: ['Aguascalientes'], 'Baja California': ['Mexicali', 'Tijuana', 'Ensenada'], 'Baja California Sur': ['La Paz', 'Los Cabos'],
+  Campeche: ['Campeche', 'Carmen'], Chiapas: ['Tuxtla Gutiérrez', 'Tapachula'], Chihuahua: ['Chihuahua', 'Juárez'],
+  'Ciudad de México': ['Álvaro Obregón', 'Coyoacán', 'Cuauhtémoc', 'Iztapalapa'], Coahuila: ['Saltillo', 'Torreón'], Colima: ['Colima', 'Manzanillo'],
+  Durango: ['Durango', 'Gómez Palacio'], Guanajuato: ['Guanajuato', 'León', 'Celaya'], Guerrero: ['Chilpancingo', 'Acapulco'],
+  Hidalgo: ['Pachuca', 'Tulancingo'], Jalisco: ['Guadalajara', 'Zapopan', 'Puerto Vallarta'], 'Estado de México': ['Toluca', 'Ecatepec', 'Naucalpan'],
+  Michoacán: ['Morelia', 'Uruapan'], Morelos: ['Cuernavaca', 'Jiutepec'], Nayarit: ['Tepic', 'Bahía de Banderas'],
+  'Nuevo León': ['Monterrey', 'Guadalupe', 'San Pedro Garza García'], Oaxaca: ['Oaxaca de Juárez', 'Salina Cruz'], Puebla: ['Puebla', 'Tehuacán'],
+  Querétaro: ['Querétaro', 'San Juan del Río'], 'Quintana Roo': ['Chetumal', 'Benito Juárez'], 'San Luis Potosí': ['San Luis Potosí', 'Soledad de Graciano Sánchez'],
+  Sinaloa: ['Culiacán', 'Mazatlán'], Sonora: ['Hermosillo', 'Cajeme'], Tabasco: ['Villahermosa', 'Cárdenas'], Tamaulipas: ['Ciudad Victoria', 'Reynosa', 'Tampico'],
+  Tlaxcala: ['Tlaxcala', 'Apizaco'], Veracruz: ['Xalapa', 'Veracruz', 'Coatzacoalcos'], Yucatán: ['Mérida', 'Valladolid'], Zacatecas: ['Zacatecas', 'Fresnillo'],
+}
 const money = (n = 0) => new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 }).format(n)
 const date = (v: string) => new Date(v).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
 const loginSchema = z.object({ identifier: z.email('Ingresa un correo válido'), password: z.string().min(1, 'Ingresa tu contraseña') })
@@ -96,9 +108,11 @@ function FlowModal({ mode, close, notify }: { mode: 'recover' | 'onboarding'; cl
   const [token, setToken] = useState('')
   const [files, setFiles] = useState<File[]>([])
   const [role, setRole] = useState<'COMPRADOR' | 'VENDEDOR'>('COMPRADOR')
+  const [selectedState, setSelectedState] = useState('')
   const schema = z.object({
     email: z.email('Ingresa un correo válido'), password: z.string(), nombreCompleto: z.string(),
-    rfc: z.string(), curp: z.string(), clabe: z.string(), regimenFiscal: z.string(),
+    rfc: z.string(), curp: z.string(), clabe: z.string(), regimenFiscal: z.string(), telefono: z.string(),
+    estado: z.string(), ciudad: z.string(), codigoPostal: z.string(), colonia: z.string(), calle: z.string(),
   }).superRefine((v, ctx) => {
     if (mode === 'recover' && !token) return
     if (v.password.length < 12) ctx.addIssue({ code: 'custom', path: ['password'], message: 'La contraseña debe tener al menos 12 caracteres' })
@@ -109,6 +123,9 @@ function FlowModal({ mode, close, notify }: { mode: 'recover' | 'onboarding'; cl
     if (mode !== 'onboarding') return
     if (v.nombreCompleto.trim().length < 3) ctx.addIssue({ code: 'custom', path: ['nombreCompleto'], message: 'Escribe al menos 3 caracteres' })
     if (v.nombreCompleto.length > 150) ctx.addIssue({ code: 'custom', path: ['nombreCompleto'], message: 'Máximo 150 caracteres' })
+    for (const [field, label] of [['telefono','Ingresa tu teléfono'],['estado','Selecciona un estado'],['ciudad','Selecciona una ciudad o municipio'],['codigoPostal','Ingresa tu código postal'],['colonia','Ingresa tu colonia'],['calle','Ingresa tu calle']] as const) {
+      if (!v[field].trim()) ctx.addIssue({ code: 'custom', path: [field], message: label })
+    }
     if (!isValidRfc(v.rfc)) ctx.addIssue({ code: 'custom', path: ['rfc'], message: 'Ingresa un RFC válido de 12 o 13 caracteres' })
     if (!isValidCurp(v.curp)) ctx.addIssue({ code: 'custom', path: ['curp'], message: 'Ingresa una CURP válida de 18 caracteres' })
     if (role === 'VENDEDOR' && !v.clabe) ctx.addIssue({ code: 'custom', path: ['clabe'], message: 'La CLABE es obligatoria para vendedores' })
@@ -117,7 +134,7 @@ function FlowModal({ mode, close, notify }: { mode: 'recover' | 'onboarding'; cl
   })
   const form = useForm<z.infer<typeof schema>>({
     resolver: zodResolver(schema), mode: 'onChange', reValidateMode: 'onChange',
-    defaultValues: { email: '', password: '', nombreCompleto: '', rfc: '', curp: '', clabe: '', regimenFiscal: '' },
+    defaultValues: { email: '', password: '', nombreCompleto: '', rfc: '', curp: '', clabe: '', regimenFiscal: '', telefono: '', estado: '', ciudad: '', codigoPostal: '', colonia: '', calle: '' },
   })
   const password = form.watch('password')
   const emailValue = form.watch('email')
@@ -157,10 +174,11 @@ function FlowModal({ mode, close, notify }: { mode: 'recover' | 'onboarding'; cl
         return
       }
       const data = new FormData()
-      data.append('datos', new Blob([JSON.stringify({ ...values, verifiedEmailToken: token })], { type: 'application/json' }))
+      if (!token) { setError('Verifica tu correo antes de enviar el registro.'); return }
+      data.append('datos', new Blob([JSON.stringify({ email: values.email, password: values.password, nombreCompleto: values.nombreCompleto, rfc: values.rfc, curp: values.curp, clabe: values.clabe, regimenFiscal: values.regimenFiscal, verifiedEmailToken: token })], { type: 'application/json' }))
       files.forEach(file => data.append('files', file))
       await request(role === 'COMPRADOR' ? '/onboarding/buyers' : '/onboarding/sellers', { method: 'POST', authenticated: false, body: data })
-      notify('Solicitud de comprador enviada.')
+      notify(role === 'COMPRADOR' ? 'Solicitud de comprador enviada.' : 'Solicitud de vendedor enviada.')
       close()
     } catch (e) {
       if (e instanceof HttpError) {
@@ -170,7 +188,7 @@ function FlowModal({ mode, close, notify }: { mode: 'recover' | 'onboarding'; cl
       } else setError(e instanceof Error ? e.message : 'No se pudo completar la solicitud')
     }
   })
-  const registerText = (name: 'nombreCompleto' | 'rfc' | 'curp' | 'clabe') => ({
+  const registerText = (name: 'nombreCompleto' | 'rfc' | 'curp' | 'clabe' | 'telefono' | 'codigoPostal' | 'colonia' | 'calle') => ({
     ...form.register(name),
     onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
       let value = event.target.value
@@ -181,26 +199,34 @@ function FlowModal({ mode, close, notify }: { mode: 'recover' | 'onboarding'; cl
     },
   })
 
-  return <div className="modal-backdrop"><div className="modal flow-modal onboarding-dialog">
-    <button className="modal-close" onClick={close}><X/></button>
+  return <div className="modal-backdrop"><div className={`modal flow-modal onboarding-dialog ${mode === 'onboarding' ? 'registration-dialog' : ''}`}>
+    <button className="modal-close" onClick={close} aria-label="Cerrar"><X/></button>
     <div className="flow-icon"><ShieldCheck/></div>
     <div className="eyebrow dark"><span/> {mode === 'recover' ? 'RECUPERACIÓN DE ACCESO' : 'REGISTRO DE CUENTA'}</div>
     <h2>{step ? 'Verifica tu correo' : mode === 'recover' ? 'Recupera tu cuenta' : 'Crea tu perfil SUBASTA'}</h2>
     <p>{step ? `Ingresa el código de 6 dígitos enviado a ${email}` : mode === 'recover' ? 'Solicita un código de verificación para crear una nueva contraseña.' : 'Completa tus datos e inicia la validación de identidad.'}</p>
-    {step ? <div className="otp-step"><div className="otp-inputs">{Array.from({ length: 6 }, (_, i) => <Input aria-label={`Dígito ${i + 1}`} key={i} inputRef={el => { otpRefs.current[i] = el }} maxLength={1} inputMode="numeric" value={code[i] ?? ''} onChange={e => { const digit = e.target.value.replace(/\D/g, '').slice(-1); setCode(previous => { const next = previous.padEnd(6, ' ').split(''); next[i] = digit; return next.join('').trimEnd() }); if (digit && i < 5) otpRefs.current[i + 1]?.focus() }} onKeyDown={e => { if (e.key === 'Backspace' && !code[i] && i > 0) otpRefs.current[i - 1]?.focus() }} onPaste={e => { e.preventDefault(); const digits = distributeOtpPaste(e.clipboardData.getData('text')); setCode(digits.join('')); otpRefs.current[Math.min(digits.length, 5)]?.focus() }}/>)}</div><Button className="full-width" disabled={code.length !== 6} onClick={() => void verify()}>Verificar código <ArrowRight size={15}/></Button><button className="resend-link" disabled={cooldown > 0} onClick={() => void send()}>{cooldown ? `Reenviar código en ${cooldown}s` : 'Reenviar código'}</button></div> : <form onSubmit={submit} noValidate>
-      <Field label="Correo electrónico" error={form.formState.errors.email?.message}><Input type="email" autoComplete="email" value={emailValue} placeholder="nombre@correo.com" aria-invalid={serverField === 'email'} className={serverField === 'email' ? 'server-field-invalid' : ''} {...form.register('email')} onChange={e => { if (serverField === 'email') { setServerField(null); setApiError(null); setError('') }; form.setValue('email', e.target.value, { shouldDirty: true, shouldValidate: true }); setEmail(e.target.value) }}/></Field>
+    {step ? <div id="verifyModal" className="otp-step" role="dialog" aria-modal="true" aria-labelledby="verify-title"><h3 id="verify-title">Verifica tu correo electrónico</h3><div className="otp-inputs">{Array.from({ length: 6 }, (_, i) => <Input aria-label={`Dígito ${i + 1}`} key={i} inputRef={el => { otpRefs.current[i] = el }} maxLength={1} inputMode="numeric" value={code[i] ?? ''} onChange={e => { const digit = e.target.value.replace(/\D/g, '').slice(-1); setCode(previous => { const next = previous.padEnd(6, ' ').split(''); next[i] = digit; return next.join('').trimEnd() }); if (digit && i < 5) otpRefs.current[i + 1]?.focus() }} onKeyDown={e => { if (e.key === 'Backspace' && !code[i] && i > 0) otpRefs.current[i - 1]?.focus() }} onPaste={e => { e.preventDefault(); const digits = distributeOtpPaste(e.clipboardData.getData('text')); setCode(digits.join('')); otpRefs.current[Math.min(digits.length, 5)]?.focus() }}/>)}</div>{error && <div className="form-error" role="alert">{error}</div>}<Button className="full-width" disabled={code.length !== 6} onClick={() => void verify()}>Verificar código <ArrowRight size={15}/></Button><button className="resend-link" disabled={cooldown > 0} onClick={() => void send()}>{cooldown ? `Reenviar código en ${cooldown}s` : 'Reenviar código'}</button></div> : <form id="onboardingForm" onSubmit={submit} noValidate>
+      <Field label="Correo electrónico" error={form.formState.errors.email?.message}><Input id="email" type="email" required={mode === 'onboarding'} autoComplete="email" value={emailValue} placeholder="nombre@correo.com" aria-invalid={serverField === 'email'} className={serverField === 'email' ? 'server-field-invalid' : ''} {...form.register('email')} onChange={e => { if (serverField === 'email') { setServerField(null); setApiError(null); setError('') }; if (e.target.value !== emailValue) setToken(''); form.setValue('email', e.target.value, { shouldDirty: true, shouldValidate: true }); setEmail(e.target.value) }}/></Field>
       {mode === 'onboarding' && <>
-        <Field label="Tipo de cuenta"><select className="input" value={role} onChange={e => { setRole(e.target.value as 'COMPRADOR' | 'VENDEDOR'); void form.trigger(['clabe','regimenFiscal']) }}><option value="COMPRADOR">Comprador · depósito de garantía $5,000</option><option value="VENDEDOR">Vendedor · depósito de garantía $3,000</option></select></Field>
+        <Field label="Tipo de cuenta"><select id="tipoCuenta" name="tipoCuenta" className="input" value={role} onChange={e => { setRole(e.target.value as 'COMPRADOR' | 'VENDEDOR'); void form.trigger(['clabe','regimenFiscal']) }}><option value="COMPRADOR">Comprador · depósito de garantía $5,000</option><option value="VENDEDOR">Vendedor</option></select></Field>
         <div className="form-grid onboarding-grid">
-          <Field label="Nombre o razón social" error={form.formState.errors.nombreCompleto?.message}><Input {...registerText('nombreCompleto')} maxLength={150} placeholder="Nombre legal"/></Field>
-          <Field label="RFC" error={form.formState.errors.rfc?.message}><Input {...registerText('rfc')} aria-invalid={serverField === 'rfc'} className={serverField === 'rfc' ? 'server-field-invalid' : ''} maxLength={13} placeholder="RFC"/><small className="field-counter">{form.watch('rfc').length}/13</small></Field>
-          <Field label="CURP" error={form.formState.errors.curp?.message}><Input {...registerText('curp')} aria-invalid={serverField === 'curp'} className={serverField === 'curp' ? 'server-field-invalid' : ''} maxLength={18} placeholder="18 caracteres"/><small className="field-counter">{form.watch('curp').length}/18</small></Field>
-          <Field label="CLABE" error={form.formState.errors.clabe?.message ?? (role === 'VENDEDOR' && !form.watch('clabe') ? 'La CLABE es obligatoria para vendedores' : clabeError(form.watch('clabe')))}><Input aria-invalid={serverField === 'clabe'} className={`mono clabe-input w-full min-w-0 font-mono text-sm tracking-wider h-10 rounded-md border-slate-200 ${serverField === 'clabe' ? 'server-field-invalid' : ''}`} {...registerText('clabe')} maxLength={18} inputMode="numeric" placeholder="18 dígitos"/><small className="field-counter">{form.watch('clabe').length}/18</small></Field>
+          <Field label="Nombre o razón social" error={form.formState.errors.nombreCompleto?.message}><Input id="nombreCompleto" required {...registerText('nombreCompleto')} maxLength={150} placeholder="Nombre legal"/></Field>
+          <Field label="RFC" error={form.formState.errors.rfc?.message}><Input id="rfc" required {...registerText('rfc')} aria-invalid={serverField === 'rfc'} className={serverField === 'rfc' ? 'server-field-invalid' : ''} maxLength={13} placeholder="RFC"/><small className="field-counter">{form.watch('rfc').length}/13</small></Field>
+          <Field label="CURP" error={form.formState.errors.curp?.message}><Input id="curp" required {...registerText('curp')} aria-invalid={serverField === 'curp'} className={serverField === 'curp' ? 'server-field-invalid' : ''} maxLength={18} placeholder="18 caracteres"/><small className="field-counter">{form.watch('curp').length}/18</small></Field>
+          <Field label="CLABE" error={form.formState.errors.clabe?.message ?? (role === 'VENDEDOR' && !form.watch('clabe') ? 'La CLABE es obligatoria para vendedores' : clabeError(form.watch('clabe')))}><Input id="clabe" required={role === 'VENDEDOR'} aria-invalid={serverField === 'clabe'} className={`mono clabe-input w-full min-w-0 font-mono text-sm tracking-wider h-10 rounded-md border-slate-200 ${serverField === 'clabe' ? 'server-field-invalid' : ''}`} {...registerText('clabe')} maxLength={18} inputMode="numeric" placeholder="18 dígitos"/><small className="field-counter">{form.watch('clabe').length}/18</small></Field>
           {role === 'VENDEDOR'&&<Field label="Régimen fiscal" error={form.formState.errors.regimenFiscal?.message}><select className="input" {...form.register('regimenFiscal')}><option value="">Selecciona tu régimen fiscal</option>{[['601','General de Ley Personas Morales'],['603','Personas Morales con Fines no Lucrativos'],['605','Sueldos y Salarios'],['606','Arrendamiento'],['612','Personas Físicas con Actividades Empresariales'],['626','Régimen Simplificado de Confianza']].map(([value,label])=><option key={value} value={value}>{value} · {label}</option>)}</select></Field>}
         </div>
         <DocumentDropzone files={files} onChange={setFiles} requiredError={files.length === 0}/>
       </>}
-      <Field label="Contraseña (mínimo 12 caracteres)" error={form.formState.errors.password?.message}><Input type="password" autoComplete={mode === 'recover' ? 'new-password' : 'new-password'} minLength={12} maxLength={128} {...form.register('password')}/><small className="field-counter">{password.length} caracteres</small>{<PasswordChecklist value={password}/>}</Field>
+      {mode === 'onboarding' && <Field label="Teléfono" error={form.formState.errors.telefono?.message}><Input id="telefono" type="tel" autoComplete="tel" required {...registerText('telefono')} maxLength={20} placeholder="10 dígitos"/></Field>}
+      <Field label="Contraseña" error={form.formState.errors.password?.message}><Input id="password" type="password" autoComplete="new-password" required={mode === 'onboarding'} minLength={12} maxLength={128} {...form.register('password')}/><small className="field-counter">{password.length} caracteres · mínimo 12</small>{mode === 'onboarding' && <PasswordChecklist value={password}/>}</Field>
+      {mode === 'onboarding' && <div className="address-fields">
+        <Field label="Estado" error={form.formState.errors.estado?.message}><select id="estado" name="estado" className="input" required value={selectedState} onChange={event => { const value = event.target.value; setSelectedState(value); form.setValue('estado', value, { shouldValidate: true }); form.setValue('ciudad', '', { shouldValidate: true }) }}><option value="">Selecciona un estado</option>{Object.keys(MEXICAN_LOCATIONS).map(state => <option key={state} value={state}>{state}</option>)}</select></Field>
+        <Field label="Ciudad" error={form.formState.errors.ciudad?.message}><select id="ciudad" className="input" required disabled={!selectedState} {...form.register('ciudad')}><option value="">Selecciona una ciudad o municipio</option>{(MEXICAN_LOCATIONS[selectedState] ?? []).map(city => <option key={city} value={city}>{city}</option>)}</select></Field>
+        <Field label="Código postal" error={form.formState.errors.codigoPostal?.message}><Input id="codigoPostal" required list="cpList" inputMode="numeric" maxLength={5} {...registerText('codigoPostal')} placeholder="5 dígitos"/><datalist id="cpList"><option value="01000"/><option value="06000"/><option value="44100"/><option value="64000"/><option value="80000"/></datalist></Field>
+        <Field label="Colonia" error={form.formState.errors.colonia?.message}><Input id="colonia" required list="coloniaList" {...registerText('colonia')}/><datalist id="coloniaList"><option value="Centro"/><option value="Del Valle"/><option value="Industrial"/><option value="Roma Norte"/></datalist></Field>
+        <Field label="Calle" error={form.formState.errors.calle?.message}><Input id="calle" required list="calleList" {...registerText('calle')}/><datalist id="calleList"><option value="Insurgentes"/><option value="Reforma"/><option value="Hidalgo"/></datalist></Field>
+      </div>}
       {error && <div className="form-error onboarding-server-error" role="alert"><b>{error}</b>{apiError?.code && <small>Código: {apiError.code}{apiError.status ? ` · HTTP ${apiError.status}` : ''}</small>}{apiError?.details?.length ? <ul>{apiError.details.map((detail, index) => <li key={`${detail.field ?? 'detalle'}-${index}`}>{[detail.field, detail.constraint].filter(Boolean).join(' · ')}</li>)}</ul> : null}</div>}
       {!token ? <Button type="button" className="full-width" disabled={!readyToSendCode} onClick={() => void send()}>Enviar código de verificación <ArrowRight size={15}/></Button> : <><div className="verified-note"><Check size={16}/> Correo verificado</div><Button className="full-width">{mode === 'recover' ? 'Actualizar contraseña' : 'Enviar solicitud'} <ArrowRight size={15}/></Button></>}
     </form>}
