@@ -32,7 +32,7 @@ public class ReviewController {
         apps.stream().filter(a->a.status()==OnboardingApplication.Status.ACTIVO).count(),
         apps.stream().filter(a->a.status()==OnboardingApplication.Status.RECHAZADO).count());
   }
-  @GetMapping("/applications") public List<ReviewResponse> applications(){return onboarding.listReviews().stream().map(ReviewResponse::from).toList();}
+  @GetMapping("/applications") public CollectionPage<ReviewResponse> applications(@org.springframework.web.bind.annotation.RequestParam(defaultValue="1")int pageNumber,@org.springframework.web.bind.annotation.RequestParam(defaultValue="25")int pageSize){return CollectionPage.of(onboarding.listReviews().stream().map(ReviewResponse::from).toList(),pageNumber,pageSize,"/api/v1/reviews/applications");}
   @GetMapping("/applications/{applicationId}") public ResponseEntity<ReviewResponse> application(@PathVariable UUID applicationId){
     OnboardingApplication app=onboarding.getReview(applicationId); return ResponseEntity.ok().eTag(etag(app.version())).body(ReviewResponse.from(app));
   }
