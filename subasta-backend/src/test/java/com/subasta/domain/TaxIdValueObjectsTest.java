@@ -10,11 +10,16 @@ import static org.junit.jupiter.api.Assertions.*;
 class TaxIdValueObjectsTest {
   @Test void normalizesRfcAndCurp() {
     assertEquals("GODE561231GR8", new Rfc("gode561231gr8").value());
-    assertEquals("GODE561231MDFRRN09", new Curp("gode561231mdfrrn09").value());
+    assertEquals("GODE561231MDFRRN00", new Curp("gode561231mdfrrn00").value());
   }
 
   @Test void rejectsRfcWithInvalidCheckDigit() {
     assertThrows(IllegalArgumentException.class, () -> new Rfc("GODE561231GR9"));
+  }
+
+  @Test void validatesCurpCheckDigit() {
+    assertEquals("BEBE900101HDFXXX07", new Curp("BEBE900101HDFXXX07").value());
+    assertThrows(IllegalArgumentException.class, () -> new Curp("BEBE900101HDFXXX08"));
   }
   @Test void rejectsMalformedFiscalIdentifiersAndHashes() {
     assertThrows(IllegalArgumentException.class, () -> new Rfc("bad"));

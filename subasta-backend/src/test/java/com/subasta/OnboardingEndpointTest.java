@@ -48,17 +48,17 @@ class OnboardingEndpointTest {
     createBuyer("someone@example.com", token("someone@example.com"), file("id.pdf", pdf), "other@example.com")
         .andExpect(status().isForbidden());
     String datos = "{\"email\":\"seller@example.com\",\"password\":\"PasswordSeller!2026\",\"verifiedEmailToken\":\""+
-        token("seller@example.com")+"\",\"nombreCompleto\":\"Vendedor Ejemplo\",\"rfc\":\"VEAA9001011A5\",\"curp\":\"VEAA900101MDFLNN09\",\"clabe\":\"032180000118359710\"}";
+        token("seller@example.com")+"\",\"nombreCompleto\":\"Vendedor Ejemplo\",\"rfc\":\"VEAA9001011A5\",\"curp\":\"VEAA900101MDFLNN07\",\"clabe\":\"032180000118359710\"}";
     mvc.perform(multipart("/api/v1/onboarding/sellers").file(jsonPart(datos)).file(file("id.pdf",pdf)))
         .andExpect(status().isUnprocessableEntity());
   }
 
   @Test void sellerGetsVendorFolioAndDuplicateDocumentHashIsRejectedAcrossProfiles() throws Exception {
     String token=token("seller@example.com");
-    String data="{\"email\":\"seller@example.com\",\"password\":\"PasswordSeller!2026\",\"verifiedEmailToken\":\""+token+"\",\"nombreCompleto\":\"Vendedor Ejemplo\",\"rfc\":\"VEAA9001011A5\",\"curp\":\"VEAA900101MDFLNN09\",\"clabe\":\"032180000118359719\"}";
+    String data="{\"email\":\"seller@example.com\",\"password\":\"PasswordSeller!2026\",\"verifiedEmailToken\":\""+token+"\",\"nombreCompleto\":\"Vendedor Ejemplo\",\"rfc\":\"VEAA9001011A5\",\"curp\":\"VEAA900101MDFLNN07\",\"clabe\":\"032180000118359719\"}";
     mvc.perform(multipart("/api/v1/onboarding/sellers").file(jsonPart(data)).file(file("invoice.pdf",pdf)))
         .andExpect(status().isCreated()).andExpect(jsonPath("$.folio").value("VND-0001"));
-    createBuyerWithIdentity("buyer@example.com",token("buyer@example.com"),file("same.pdf",pdf),"GODE561231GR8","GODE561231MDFRRN09")
+    createBuyerWithIdentity("buyer@example.com",token("buyer@example.com"),file("same.pdf",pdf),"GODE561231GR8","GODE561231MDFRRN00")
         .andExpect(status().isConflict());
   }
 
@@ -90,7 +90,7 @@ class OnboardingEndpointTest {
     var document=documents.findAll().getFirst();
     mvc.perform(get("/api/v1/reviews/documents/"+document.getId()+"/content").header("Authorization",bearer("owner@example.com","COMPRADOR")))
         .andExpect(status().isOk()).andExpect(content().contentType("application/pdf"));
-    createBuyerWithIdentity("other@example.com",token("other@example.com"),file("other.pdf","%PDF-1.4\nother".getBytes(StandardCharsets.US_ASCII),"application/pdf"),"DULL8501011A6","DULL850101HDFRRS09").andExpect(status().isCreated());
+    createBuyerWithIdentity("other@example.com",token("other@example.com"),file("other.pdf","%PDF-1.4\nother".getBytes(StandardCharsets.US_ASCII),"application/pdf"),"DULL8501011A6","DULL850101HDFRRS05").andExpect(status().isCreated());
     mvc.perform(get("/api/v1/reviews/documents/"+document.getId()+"/content").header("Authorization",bearer("other@example.com","COMPRADOR")))
         .andExpect(status().isForbidden());
   }
@@ -105,7 +105,7 @@ class OnboardingEndpointTest {
   }
   private org.springframework.test.web.servlet.ResultActions createBuyer(String email,String verifiedToken,MockMultipartFile file,String payloadEmail) throws Exception {
     String datos="{\"email\":\""+payloadEmail+"\",\"password\":\"PasswordBuyer!2026\",\"verifiedEmailToken\":\""+
-        verifiedToken+"\",\"nombreCompleto\":\"Comprador Ejemplo\",\"rfc\":\"GODE561231GR8\",\"curp\":\"GODE561231MDFRRN09\"}";
+        verifiedToken+"\",\"nombreCompleto\":\"Comprador Ejemplo\",\"rfc\":\"GODE561231GR8\",\"curp\":\"GODE561231MDFRRN00\"}";
     return mvc.perform(multipart("/api/v1/onboarding/buyers").file(jsonPart(datos)).file(file));
   }
   private MockMultipartFile jsonPart(String datos) { return new MockMultipartFile("datos","datos.json","application/json",datos.getBytes(StandardCharsets.UTF_8)); }
