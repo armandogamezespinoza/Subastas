@@ -5,7 +5,7 @@ import com.subasta.application.service.SettlementService;import com.subasta.infr
  @GetMapping("/awards")public List<AwardView> awards(Authentication a){return service.awards(a.getName()).stream().map(AwardView::from).toList();}
  @GetMapping("/awards/{id}")public AwardView award(@PathVariable UUID id,Authentication a){return AwardView.from(service.award(id,a.getName()));}
  @PostMapping(value="/awards/{id}/no-lien-certificate",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)public AwardView noLien(@PathVariable UUID id,Authentication a,@RequestPart("file")MultipartFile f)throws IOException{return AwardView.from(service.noLien(id,a.getName(),f.getOriginalFilename(),f.getBytes()));}
- @PostMapping("/awards/{id}/reassignments")public ResponseEntity<Void> reassign(@PathVariable UUID id){service.award(id);throw new ApiException(HttpStatus.CONFLICT,"REASIGNACION_REQUIERE_MOTIVO","La reasignación requiere validación operativa y motivo documentado");}
+ @PostMapping("/awards/{id}/reassignments")public ResponseEntity<AwardView> reassign(@PathVariable UUID id,Authentication auth,@RequestBody ReassignmentRequest request){return ResponseEntity.ok(AwardView.from(service.reassign(id,auth.getName(),request.reason())));}
  @PostMapping("/awards/{id}/payments")public Map<String,Object> pay(@PathVariable UUID id,Authentication a,@RequestHeader(value="Idempotency-Key",required=false)String key){return service.payment(id,a.getName(),key);}
  @GetMapping("/payments/{id}")public Map<String,Object> payment(@PathVariable UUID id,Authentication a){return service.payment(id,a.getName());}
  @PostMapping("/webhooks/payments/mercadopago")public ResponseEntity<Void> mp(@RequestHeader("X-Event-Id")String event,@RequestHeader("X-Signature")String signature,@RequestBody String body){service.webhook("MERCADOPAGO",event,signature,body);return ResponseEntity.accepted().build();}
@@ -20,4 +20,5 @@ import com.subasta.application.service.SettlementService;import com.subasta.infr
  @PostMapping("/deliveries/{awardId}/check-in")public Map<String,Object> checkIn(@PathVariable UUID awardId,Authentication a){return service.deliveryStep(awardId,a.getName(),false);}
  @PostMapping("/deliveries/{awardId}/handover")public Map<String,Object> handover(@PathVariable UUID awardId,Authentication a){return service.deliveryStep(awardId,a.getName(),true);}
  public record AwardView(UUID id,UUID lotId,UUID buyerId,UUID sellerId,java.math.BigDecimal hammerPrice,java.math.BigDecimal buyerTotal,java.math.BigDecimal sellerNet,String status){static AwardView from(AwardEntity a){return new AwardView(a.getId(),a.getLotId(),a.getBuyerId(),a.getSellerId(),a.getHammerPrice(),a.getBuyerTotal(),a.getSellerNet(),a.getStatus());}}
+ public record ReassignmentRequest(String reason){}
 }
