@@ -3,6 +3,20 @@ import com.subasta.infrastructure.adapter.out.persistence.entity.UserEntity;impo
 @SpringBootTest @AutoConfigureMockMvc class AuthTokensEndpointTest{
  @Autowired MockMvc mvc;@Autowired UserJpaRepository users;@Autowired PasswordEncoder encoder;@Autowired JwtTokenService tokens;@Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;@Autowired com.subasta.infrastructure.adapter.out.persistence.repository.VerifiedEmailTokenJpaRepository verified;
  @BeforeEach void clear(){verified.deleteAll();users.deleteAll();jdbc.update("delete from revoked_session");}
+ @Test void administratorCanAuthenticateUseMeAndRotateRefreshToken()throws Exception{
+   var admin=new UserEntity("admin-auth@example.com",encoder.encode("AdminPassword!2026"),"ADMINISTRADOR",Instant.now());admin.activateOnboarding();users.save(admin);
+   var login=mvc.perform(post("/api/v1/auth/tokens").contentType(MediaType.APPLICATION_JSON).content("{\"grantType\":\"password\",\"identifier\":\"admin-auth@example.com\",\"password\":\"AdminPassword!2026\"}"))
+       .andExpect(status().isOk()).andExpect(jsonPath("$.accessToken").exists()).andReturn();
+   var mapper=new com.fasterxml.jackson.databind.ObjectMapper();var credentials=mapper.readTree(login.getResponse().getContentAsString());
+   String access=credentials.get("accessToken").asText(),refresh=credentials.get("refreshToken").asText();
+   mvc.perform(get("/api/v1/users/me").header("Authorization","Bearer "+access)).andExpect(status().isOk()).andExpect(jsonPath("$.role").value("ADMINISTRADOR"));
+   var renewed=mvc.perform(post("/api/v1/auth/tokens").contentType(MediaType.APPLICATION_JSON).content("{\"grantType\":\"refresh_token\",\"refreshToken\":\""+refresh+"\"}"))
+       .andExpect(status().isOk()).andReturn();
+   var rotated=mapper.readTree(renewed.getResponse().getContentAsString());
+   org.junit.jupiter.api.Assertions.assertNotEquals(refresh,rotated.get("refreshToken").asText());
+   mvc.perform(post("/api/v1/auth/tokens").contentType(MediaType.APPLICATION_JSON).content("{\"grantType\":\"refresh_token\",\"refreshToken\":\""+refresh+"\"}"))
+       .andExpect(status().isUnauthorized());
+ }
  @Test void loginRequiresVerifiedAndActiveProfileThenAllowsAccessRefreshRotationAndRevocation()throws Exception{
    var inactive=new UserEntity("pending@example.com",encoder.encode("PasswordTest!2026"),"COMPRADOR",Instant.now());inactive.activateOnboarding();users.save(inactive);jdbc.update("update users set activo=false,estatus_perfil='APROBADO' where email=?","pending@example.com");
    mvc.perform(post("/api/v1/auth/tokens").contentType(MediaType.APPLICATION_JSON).content("{\"grantType\":\"password\",\"identifier\":\"pending@example.com\",\"password\":\"PasswordTest!2026\"}")).andExpect(status().isForbidden());

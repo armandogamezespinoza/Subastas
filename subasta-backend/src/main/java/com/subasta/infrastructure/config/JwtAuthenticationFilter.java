@@ -6,6 +6,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.sql.Timestamp;
 import java.util.List;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -29,7 +30,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
           unauthorized(response);
           return;
         }
-        Integer revoked=jdbc.queryForObject("select count(*) from revoked_session where token_id=? and expires_at>?",Integer.class,claims.getId(),java.time.Instant.now());
+        Integer revoked=jdbc.queryForObject("select count(*) from revoked_session where token_id=? and expires_at>?",Integer.class,claims.getId(),Timestamp.from(java.time.Instant.now()));
         if(revoked!=null&&revoked>0){unauthorized(response);return;}
         Object roleClaims = claims.get("roles");
         List<SimpleGrantedAuthority> authorities = roleClaims instanceof List<?> roles
