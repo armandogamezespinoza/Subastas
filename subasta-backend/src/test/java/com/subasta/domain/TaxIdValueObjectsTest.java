@@ -12,6 +12,10 @@ class TaxIdValueObjectsTest {
     assertEquals("GODE561231GR8", new Rfc("gode561231gr8").value());
     assertEquals("GODE561231MDFRRN09", new Curp("gode561231mdfrrn09").value());
   }
+
+  @Test void rejectsRfcWithInvalidCheckDigit() {
+    assertThrows(IllegalArgumentException.class, () -> new Rfc("GODE561231GR9"));
+  }
   @Test void rejectsMalformedFiscalIdentifiersAndHashes() {
     assertThrows(IllegalArgumentException.class, () -> new Rfc("bad"));
     assertThrows(IllegalArgumentException.class, () -> new Curp("short"));
