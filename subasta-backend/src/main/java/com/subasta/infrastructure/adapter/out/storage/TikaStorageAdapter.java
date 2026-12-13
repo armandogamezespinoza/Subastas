@@ -41,6 +41,10 @@ public class TikaStorageAdapter implements StoragePort {
     try { return Files.readAllBytes(resolve(storageKey)); }
     catch (IOException e) { throw new IllegalStateException("No fue posible leer el archivo", e); }
   }
+  @Override public StoredContent readContent(String storageKey) {
+    byte[] content=read(storageKey);
+    return new StoredContent(tika.detect(content),content);
+  }
   @Override public void delete(String storageKey) {
     try { Files.deleteIfExists(resolve(storageKey)); }
     catch (IOException e) { throw new IllegalStateException("No fue posible eliminar el archivo", e); }

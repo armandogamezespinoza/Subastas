@@ -28,6 +28,8 @@ docker compose down
 
 Los datos de Postgres y los archivos subidos viven en volúmenes Compose. `docker compose down -v` también borra esos datos.
 
+Configura `SUBASTA_BANK_ACCOUNT` con una CLABE válida de 18 dígitos para mostrar la cuenta receptora SPEI después de aprobar una solicitud. El valor guardado en `system_setting` con clave `SUBASTA_BANK_ACCOUNT` tiene prioridad sobre la variable de entorno.
+
 ## Frontend
 
 ```sh
@@ -54,4 +56,4 @@ La suite usa H2 en modo PostgreSQL. Las migraciones Flyway de producción están
 
 ## Contrato y respuestas
 
-La API implementada devuelve DTOs directamente, errores con `status`, `code`, `message`, `contextId` y `details`, y páginas con `entities`, `pageNumber`, `pageSize` y `total`. Algunas respuestas genéricas de `openapi.yaml` describen hoy `ApiResponse` en vez de los DTOs concretos; el cliente se ajusta a las respuestas reales del backend.
+La API implementada devuelve DTOs directamente, errores con `status`, `code`, `message`, `contextId` y `details`, y páginas con `entities`, `pageNumber`, `pageSize` y `total`. Las fichas de revisión incluyen metadatos e identificadores de documentos; su contenido conserva autorización. Los lotes exponen los 14 slots fotográficos y solo sus imágenes aprobadas son públicas. `openapi.yaml` documenta los DTOs concretos de estos flujos.

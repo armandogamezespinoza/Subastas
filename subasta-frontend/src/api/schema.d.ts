@@ -447,6 +447,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reviews/units/{unitId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detalle de unidad y documentos asociados */
+        get: operations["getReviewUnit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reviews/units/{unitId}/decision": {
         parameters: {
             query?: never;
@@ -698,6 +715,23 @@ export interface paths {
         };
         /** getLotsLotId */
         get: operations["getLotsLotId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/lots/{lotId}/photos/{slot}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fotografía pública del lote */
+        get: operations["getPublicLotPhoto"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1071,6 +1105,86 @@ export interface components {
     schemas: {
         ApiResponse: {
             data?: unknown;
+        };
+        DocumentSummary: {
+            /** Format: uuid */
+            id: string;
+            tipoDocumento: string;
+            nombreArchivo: string;
+            sha256Hash: string;
+            /** Format: date */
+            fechaExpiracion?: string | null;
+        };
+        ReviewResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            userId: string;
+            folio: string;
+            role: string;
+            status: string;
+            name: string;
+            rfc: string;
+            curp: string;
+            depositReference?: string | null;
+            depositAmount?: string | null;
+            /** Format: int64 */
+            version: number;
+            active: boolean;
+            documents: components["schemas"]["DocumentSummary"][];
+        };
+        ReviewUnitResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            sellerId: string;
+            vin: string;
+            status: string;
+            description?: string | null;
+            documents: components["schemas"]["DocumentSummary"][];
+        };
+        PhotoView: {
+            /** @enum {string} */
+            slot: "FRENTE" | "TRASERA" | "COSTADO_IZQ" | "COSTADO_DER" | "INTERIOR_DEL" | "INTERIOR_TRAS" | "TABLERO" | "MOTOR" | "BATERIA" | "LLANTA_1" | "LLANTA_2" | "LLANTA_3" | "LLANTA_4" | "NUMERO_SERIE";
+            url: string | null;
+        };
+        LotResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            auctionId: string;
+            /** Format: uuid */
+            unitId: string;
+            status: string;
+            startingPrice: number;
+            minimumIncrement: number;
+            /** Format: date-time */
+            closesAt: string;
+            currentBid?: number | null;
+            /** Format: uuid */
+            currentBidder?: string | null;
+            photos: components["schemas"]["PhotoView"][];
+        };
+        ApplicationResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            userId: string;
+            folio: string;
+            role: string;
+            status: string;
+            nombreCompleto: string;
+            rfc: string;
+            curp: string;
+            clabe?: string | null;
+            depositReference?: string | null;
+            depositAmount?: string | null;
+            /** Format: int64 */
+            version: number;
+            active: boolean;
+            clabeDestino?: string | null;
+            montoMxn?: number | null;
+            referenciaUnica?: string | null;
         };
         Command: {
             [key: string]: unknown;
@@ -1828,7 +1942,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponse"];
+                    "application/json": components["schemas"]["ApplicationResponse"];
                 };
             };
             /** @description Token ausente o inválido */
@@ -2178,7 +2292,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponse"];
+                    "application/json": components["schemas"]["ReviewResponse"];
                 };
             };
             /** @description Token ausente o inválido */
@@ -2470,6 +2584,49 @@ export interface operations {
             };
             /** @description Regla de negocio no satisfecha */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getReviewUnit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                unitId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unidad y metadatos documentales */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewUnitResponse"];
+                };
+            };
+            /** @description Token ausente o inválido */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Acceso no autorizado */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unidad no encontrada */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3424,7 +3581,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponse"];
+                    "application/json": components["schemas"]["LotResponse"];
                 };
             };
             /** @description Token ausente o inválido */
@@ -3450,6 +3607,38 @@ export interface operations {
             };
             /** @description Regla de negocio no satisfecha */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getPublicLotPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lotId: string;
+                slot: "FRENTE" | "TRASERA" | "COSTADO_IZQ" | "COSTADO_DER" | "INTERIOR_DEL" | "INTERIOR_TRAS" | "TABLERO" | "MOTOR" | "BATERIA" | "LLANTA_1" | "LLANTA_2" | "LLANTA_3" | "LLANTA_4" | "NUMERO_SERIE";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Imagen pública de unidad aprobada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            /** @description Lote o fotografía no encontrados */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

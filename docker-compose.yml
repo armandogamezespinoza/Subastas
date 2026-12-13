@@ -30,6 +30,7 @@ services:
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       MAIL_FROM: ${MAIL_FROM:-no-reply@subasta.local}
       UPLOAD_DIR: ${UPLOAD_DIR:-/app/uploads}
+      SUBASTA_BANK_ACCOUNT: ${SUBASTA_BANK_ACCOUNT:-}
     volumes: [uploads:/app/uploads]
     depends_on:
       postgres: { condition: service_healthy }

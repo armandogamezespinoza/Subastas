@@ -42,26 +42,27 @@ public class OnboardingController {
     return created(onboarding.create(command(request),Role.VENDEDOR,uploads(files)));
   }
   @GetMapping("/me") public ResponseEntity<ApplicationResponse> me(Authentication auth){
-    OnboardingApplication app=onboarding.getMine(auth.getName()); return ResponseEntity.ok().eTag("\""+app.version()+"\"").body(ApplicationResponse.from(app));
+    OnboardingApplication app=onboarding.getMine(auth.getName()); return ResponseEntity.ok().eTag("\""+app.version()+"\"").body(response(app));
   }
   @PutMapping("/me") public ResponseEntity<ApplicationResponse> update(Authentication auth,@Valid @RequestBody UpdateRequest request){
     OnboardingApplication app=onboarding.updateReturnedData(auth.getName(),request.nombreCompleto(),request.rfc(),request.curp(),request.clabe());
-    return ResponseEntity.ok().eTag("\""+app.version()+"\"").body(ApplicationResponse.from(app));
+    return ResponseEntity.ok().eTag("\""+app.version()+"\"").body(response(app));
   }
   @PostMapping(value="/me/documents",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
   public ResponseEntity<ApplicationResponse> uploadDocument(Authentication auth,@RequestPart("file") MultipartFile file) throws IOException {
-    onboarding.addDocument(auth.getName(),upload(file)); return ResponseEntity.status(HttpStatus.CREATED).body(ApplicationResponse.from(onboarding.getMine(auth.getName())));
+    onboarding.addDocument(auth.getName(),upload(file)); return ResponseEntity.status(HttpStatus.CREATED).body(response(onboarding.getMine(auth.getName())));
   }
   @PostMapping(value="/me/guarantee-deposits",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
   public ResponseEntity<ApplicationResponse> submitDeposit(Authentication auth,@RequestParam String claveRastreo,
       @RequestPart("comprobante") MultipartFile file)throws IOException{
-    OnboardingApplication app=onboarding.submitDeposit(auth.getName(),claveRastreo,upload(file)); return ResponseEntity.accepted().eTag("\""+app.version()+"\"").body(ApplicationResponse.from(app));
+    OnboardingApplication app=onboarding.submitDeposit(auth.getName(),claveRastreo,upload(file)); return ResponseEntity.accepted().eTag("\""+app.version()+"\"").body(response(app));
   }
   @GetMapping("/validations/tax-id") public ValidationResponse validate(@RequestParam String type,@RequestParam String value){return new ValidationResponse(type,onboarding.validateTaxId(type,value));}
 
   private ResponseEntity<ApplicationResponse> created(OnboardingApplication app){
-    return ResponseEntity.status(HttpStatus.CREATED).eTag("\""+app.version()+"\"").body(ApplicationResponse.from(app));
+    return ResponseEntity.status(HttpStatus.CREATED).eTag("\""+app.version()+"\"").body(response(app));
   }
+  private ApplicationResponse response(OnboardingApplication app){return ApplicationResponse.from(app,onboarding.speiInstructions(app));}
   private OnboardingApplicationService.CreateCommand command(CreateRequest r){return new OnboardingApplicationService.CreateCommand(r.email(),r.password(),r.verifiedEmailToken(),r.nombreCompleto(),r.rfc(),r.curp(),r.clabe());}
   private List<OnboardingApplicationService.Upload> uploads(List<MultipartFile> files)throws IOException{return files==null?List.of():files.stream().map(f->{try{return upload(f);}catch(IOException e){throw new IllegalStateException("No fue posible leer el archivo",e);}}).toList();}
   private OnboardingApplicationService.Upload upload(MultipartFile f)throws IOException{
@@ -73,7 +74,8 @@ public class OnboardingController {
   public record UpdateRequest(@NotBlank String nombreCompleto,@NotBlank String rfc,@NotBlank String curp,String clabe){}
   public record ValidationResponse(String type,boolean valid){}
   public record ApplicationResponse(java.util.UUID id,java.util.UUID userId,String folio,String role,String status,
-      String nombreCompleto,String rfc,String curp,String clabe,String depositReference,String depositAmount,long version,boolean active){
-    static ApplicationResponse from(OnboardingApplication a){return new ApplicationResponse(a.id(),a.userId(),a.folio(),a.role().name(),a.status().name(),a.legalName(),a.rfc().value(),a.curp().value(),a.clabe()==null?null:a.clabe().value(),a.depositReference(),a.depositAmount()==null?null:a.depositAmount().toPlainString(),a.version(),a.active());}
+      String nombreCompleto,String rfc,String curp,String clabe,String depositReference,String depositAmount,long version,boolean active,
+      String clabeDestino,java.math.BigDecimal montoMxn,String referenciaUnica){
+    static ApplicationResponse from(OnboardingApplication a,OnboardingApplicationService.SpeiInstructions spei){return new ApplicationResponse(a.id(),a.userId(),a.folio(),a.role().name(),a.status().name(),a.legalName(),a.rfc().value(),a.curp().value(),a.clabe()==null?null:a.clabe().value(),a.depositReference(),a.depositAmount()==null?null:a.depositAmount().toPlainString(),a.version(),a.active(),spei==null?null:spei.clabeDestino(),spei==null?null:spei.montoMxn(),spei==null?null:spei.referenciaUnica());}
   }
 }

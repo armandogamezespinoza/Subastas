@@ -283,7 +283,7 @@ paths:
           description: Operación completada
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/ApiResponse" }
+              schema: { $ref: "#/components/schemas/ApplicationResponse" }
         "401": { description: Token ausente o inválido }
         "403": { description: Acceso no autorizado }
         "409": { description: Conflicto de negocio o idempotencia }
@@ -403,7 +403,7 @@ paths:
           description: Operación completada
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/ApiResponse" }
+              schema: { $ref: "#/components/schemas/ReviewResponse" }
         "401": { description: Token ausente o inválido }
         "403": { description: Acceso no autorizado }
         "409": { description: Conflicto de negocio o idempotencia }
@@ -519,6 +519,24 @@ paths:
         "403": { description: Acceso no autorizado }
         "409": { description: Conflicto de negocio o idempotencia }
         "422": { description: Regla de negocio no satisfecha }
+  /reviews/units/{unitId}:
+    get:
+      operationId: getReviewUnit
+      summary: Detalle de unidad y documentos asociados
+      parameters:
+        - name: unitId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Unidad y metadatos documentales
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReviewUnitResponse" }
+        "401": { description: Token ausente o inválido }
+        "403": { description: Acceso no autorizado }
+        "404": { description: Unidad no encontrada }
   /reviews/units/{unitId}/decision:
     patch:
       operationId: patchReviewsUnitsUnitIdDecision
@@ -910,11 +928,33 @@ paths:
           description: Operación completada
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/ApiResponse" }
+              schema: { $ref: "#/components/schemas/LotResponse" }
         "401": { description: Token ausente o inválido }
         "403": { description: Acceso no autorizado }
         "409": { description: Conflicto de negocio o idempotencia }
         "422": { description: Regla de negocio no satisfecha }
+  /lots/{lotId}/photos/{slot}:
+    get:
+      operationId: getPublicLotPhoto
+      summary: Fotografía pública del lote
+      security: []
+      parameters:
+        - name: lotId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: slot
+          in: path
+          required: true
+          schema: { type: string, enum: [FRENTE, TRASERA, COSTADO_IZQ, COSTADO_DER, INTERIOR_DEL, INTERIOR_TRAS, TABLERO, MOTOR, BATERIA, LLANTA_1, LLANTA_2, LLANTA_3, LLANTA_4, NUMERO_SERIE] }
+      responses:
+        "200":
+          description: Imagen pública de unidad aprobada
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            image/webp: { schema: { type: string, format: binary } }
+        "404": { description: Lote o fotografía no encontrados }
   /lots/{lotId}/bids:
     get:
       operationId: getLotsLotIdBids
@@ -1428,6 +1468,82 @@ components:
       type: object
       properties:
         data: {}
+    DocumentSummary:
+      type: object
+      required: [id, tipoDocumento, nombreArchivo, sha256Hash]
+      properties:
+        id: { type: string, format: uuid }
+        tipoDocumento: { type: string }
+        nombreArchivo: { type: string }
+        sha256Hash: { type: string, pattern: '^[0-9a-f]{64}$' }
+        fechaExpiracion: { type: [string, 'null'], format: date }
+    ReviewResponse:
+      type: object
+      required: [id, userId, folio, role, status, name, rfc, curp, version, active, documents]
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        folio: { type: string }
+        role: { type: string }
+        status: { type: string }
+        name: { type: string }
+        rfc: { type: string }
+        curp: { type: string }
+        depositReference: { type: [string, 'null'] }
+        depositAmount: { type: [string, 'null'] }
+        version: { type: integer, format: int64 }
+        active: { type: boolean }
+        documents: { type: array, items: { $ref: "#/components/schemas/DocumentSummary" } }
+    ReviewUnitResponse:
+      type: object
+      required: [id, sellerId, vin, status, documents]
+      properties:
+        id: { type: string, format: uuid }
+        sellerId: { type: string, format: uuid }
+        vin: { type: string }
+        status: { type: string }
+        description: { type: [string, 'null'] }
+        documents: { type: array, items: { $ref: "#/components/schemas/DocumentSummary" } }
+    PhotoView:
+      type: object
+      required: [slot, url]
+      properties:
+        slot: { type: string, enum: [FRENTE, TRASERA, COSTADO_IZQ, COSTADO_DER, INTERIOR_DEL, INTERIOR_TRAS, TABLERO, MOTOR, BATERIA, LLANTA_1, LLANTA_2, LLANTA_3, LLANTA_4, NUMERO_SERIE] }
+        url: { type: [string, 'null'] }
+    LotResponse:
+      type: object
+      required: [id, auctionId, unitId, status, startingPrice, minimumIncrement, closesAt, photos]
+      properties:
+        id: { type: string, format: uuid }
+        auctionId: { type: string, format: uuid }
+        unitId: { type: string, format: uuid }
+        status: { type: string }
+        startingPrice: { type: number }
+        minimumIncrement: { type: number }
+        closesAt: { type: string, format: date-time }
+        currentBid: { type: [number, 'null'] }
+        currentBidder: { type: [string, 'null'], format: uuid }
+        photos: { type: array, minItems: 14, maxItems: 14, items: { $ref: "#/components/schemas/PhotoView" } }
+    ApplicationResponse:
+      type: object
+      required: [id, userId, folio, role, status, nombreCompleto, rfc, curp, version, active]
+      properties:
+        id: { type: string, format: uuid }
+        userId: { type: string, format: uuid }
+        folio: { type: string }
+        role: { type: string }
+        status: { type: string }
+        nombreCompleto: { type: string }
+        rfc: { type: string }
+        curp: { type: string }
+        clabe: { type: [string, 'null'] }
+        depositReference: { type: [string, 'null'] }
+        depositAmount: { type: [string, 'null'] }
+        version: { type: integer, format: int64 }
+        active: { type: boolean }
+        clabeDestino: { type: [string, 'null'], pattern: '^[0-9]{18}$' }
+        montoMxn: { type: [number, 'null'] }
+        referenciaUnica: { type: [string, 'null'] }
     Command:
       type: object
       additionalProperties: true

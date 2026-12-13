@@ -32,6 +32,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.security.SecureRandom;
 import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -50,15 +51,16 @@ public class OnboardingApplicationService {
   private final PasswordEncoder passwords;
   private final JdbcTemplate jdbc;
   private final ObjectMapper mapper;
+  private final String configuredBankAccount;
   private final SecureRandom random = new SecureRandom();
 
   public OnboardingApplicationService(OnboardingApplicationJpaRepository applications, OnboardingDocumentJpaRepository documents,
       VerifiedEmailTokenJpaRepository verifiedTokens, UserJpaRepository users, UserAccountRepositoryPort userAccounts,
       OutboxEventJpaRepository outbox, StoragePort storage, JwtTokenService tokens, PasswordEncoder passwords,
-      JdbcTemplate jdbc, ObjectMapper mapper) {
+      JdbcTemplate jdbc, ObjectMapper mapper, @Value("${SUBASTA_BANK_ACCOUNT:}") String configuredBankAccount) {
     this.applications=applications; this.documents=documents; this.verifiedTokens=verifiedTokens; this.users=users;
     this.userAccounts=userAccounts; this.outbox=outbox; this.storage=storage; this.tokens=tokens; this.passwords=passwords;
-    this.jdbc=jdbc; this.mapper=mapper;
+    this.jdbc=jdbc; this.mapper=mapper; this.configuredBankAccount=configuredBankAccount;
   }
 
   @Transactional
@@ -91,7 +93,7 @@ public class OnboardingApplicationService {
         if (documents.existsBySha256(stored.sha256().value())) {
           storage.delete(stored.key()); throw conflict("El documento ya fue cargado en este expediente");
         }
-        documents.save(new OnboardingDocumentEntity(entity.getId(), upload.filename(), stored));
+        documents.save(new OnboardingDocumentEntity(entity.getId(), upload.filename(), classifyDocument(upload.filename()), stored));
         storedKeys.add(stored.key());
       }
       return entity.toDomain();
@@ -122,7 +124,7 @@ public class OnboardingApplicationService {
     StoragePort.StoredDocument stored=storage.store(app.userId(),upload.filename(),upload.content(),upload.mediaType());
     try {
       if(documents.existsBySha256(stored.sha256().value())) throw conflict("El documento ya fue cargado en este expediente");
-      documents.save(new OnboardingDocumentEntity(entity.getId(),upload.filename(),stored));
+      documents.save(new OnboardingDocumentEntity(entity.getId(),upload.filename(),classifyDocument(upload.filename()),stored));
       return app;
     } catch(RuntimeException failure) { storage.delete(stored.key()); throw failure; }
   }
@@ -134,7 +136,7 @@ public class OnboardingApplicationService {
     try {
       if(documents.existsBySha256(stored.sha256().value())) throw conflict("El comprobante ya fue cargado");
       app.submitDepositProof(stored.key(),tracking);
-      documents.save(new OnboardingDocumentEntity(entity.getId(),proof.filename(),stored));
+      documents.save(new OnboardingDocumentEntity(entity.getId(),proof.filename(),"COMPROBANTE_DEPOSITO",stored));
       entity.update(app); var saved=applications.save(entity); applications.flush(); return saved.toDomain();
     } catch(RuntimeException failure) { storage.delete(stored.key()); throw failure; }
   }
@@ -143,6 +145,26 @@ public class OnboardingApplicationService {
   public List<OnboardingApplication> listReviews() { return applications.findAll().stream().map(OnboardingApplicationEntity::toDomain).toList(); }
   @Transactional(readOnly=true)
   public OnboardingApplication getReview(UUID id) { return applications.findById(id).map(OnboardingApplicationEntity::toDomain).orElseThrow(()->notFound("No se encontró el expediente")); }
+
+  @Transactional(readOnly=true)
+  public List<DocumentSummary> getReviewDocuments(UUID applicationId) {
+    if (!applications.existsById(applicationId)) throw notFound("No se encontró el expediente");
+    return documents.findByApplicationIdOrderByCreatedAtAsc(applicationId).stream()
+        .map(doc -> new DocumentSummary(doc.getId(),doc.getDocumentType(),doc.getOriginalFilename(),doc.getSha256(),doc.getExpiresAt()))
+        .toList();
+  }
+
+  @Transactional(readOnly=true)
+  public SpeiInstructions speiInstructions(OnboardingApplication app) {
+    boolean depositApproved=app.status()==OnboardingApplication.Status.APROBADO||app.status()==OnboardingApplication.Status.VERIFICADO;
+    if (!depositApproved||app.active()||app.depositReference()==null||app.depositAmount()==null) return null;
+    List<String> configured=jdbc.queryForList("select setting_value from system_setting where setting_key=?",String.class,"SUBASTA_BANK_ACCOUNT");
+    String destination=configured.isEmpty()||configured.getFirst().isBlank()?configuredBankAccount:configured.getFirst();
+    if (destination==null||destination.isBlank()) return new SpeiInstructions(null,app.depositAmount(),app.depositReference());
+    try { destination=new Clabe(destination).value(); }
+    catch (IllegalArgumentException invalid) { throw new IllegalStateException("SUBASTA_BANK_ACCOUNT debe contener una CLABE válida",invalid); }
+    return new SpeiInstructions(destination,app.depositAmount(),app.depositReference());
+  }
 
   @Transactional
   public OnboardingApplication decide(UUID id,long version,OnboardingApplication.Decision decision) {
@@ -181,6 +203,7 @@ public class OnboardingApplicationService {
     if(!staff&&!app.getUserId().equals(requester)) throw forbidden("No tienes permiso para consultar este documento");
     return new DocumentContent(doc.getOriginalFilename(),doc.getMediaType(),storage.read(doc.getStorageKey()));
   }
+  @Transactional(readOnly=true) public boolean isOnboardingDocument(UUID id){return documents.existsById(id);}
 
   @Transactional
   public void updateDocumentExpiration(UUID documentId,java.time.LocalDate expiration) {
@@ -218,4 +241,14 @@ public class OnboardingApplicationService {
   public record CreateCommand(String email,String password,String verifiedEmailToken,String nombreCompleto,String rfc,String curp,String clabe){}
   public record Upload(String filename,String mediaType,byte[] content){}
   public record DocumentContent(String filename,String mediaType,byte[] content){}
+  public record DocumentSummary(UUID id,String tipoDocumento,String nombreArchivo,String sha256Hash,java.time.LocalDate fechaExpiracion){}
+  public record SpeiInstructions(String clabeDestino,java.math.BigDecimal montoMxn,String referenciaUnica){}
+  private String classifyDocument(String filename) {
+    String name=filename==null?"":filename.toUpperCase(java.util.Locale.ROOT);
+    if (name.startsWith("ID.")||name.contains("INE")||name.contains("IDENTIFICACION")||name.contains("IDENTIFICACIÓN")) return "IDENTIFICACION";
+    if (name.contains("DOMICILIO")||name.contains("DIRECCION")||name.contains("DIRECCIÓN")) return "COMPROBANTE_DOMICILIO";
+    if (name.contains("RFC")||name.contains("FISCAL")) return "CONSTANCIA_FISCAL";
+    if (name.contains("ESTADO_CUENTA")||name.contains("ESTADO-CUENTA")||name.contains("BANCARIO")) return "ESTADO_CUENTA";
+    return "DOCUMENTO_KYC";
+  }
 }

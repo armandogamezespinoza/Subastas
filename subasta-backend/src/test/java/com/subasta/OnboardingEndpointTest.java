@@ -86,13 +86,32 @@ class OnboardingEndpointTest {
   }
 
   @Test void documentDownloadAllowsOwnerAndStaffButRejectsOtherApplicant() throws Exception {
-    createBuyer("owner@example.com",token("owner@example.com"),file("owner.pdf",pdf)).andExpect(status().isCreated());
+    String response=createBuyer("owner@example.com",token("owner@example.com"),file("ine-owner.pdf",pdf)).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+    String applicationId=new com.fasterxml.jackson.databind.ObjectMapper().readTree(response).get("id").asText();
     var document=documents.findAll().getFirst();
+    mvc.perform(get("/api/v1/reviews/applications/"+applicationId).header("Authorization",bearer("reviewer@example.com","CONTROLER")))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.documents[0].id").value(document.getId().toString()))
+        .andExpect(jsonPath("$.documents[0].tipoDocumento").value("IDENTIFICACION"))
+        .andExpect(jsonPath("$.documents[0].nombreArchivo").value("ine-owner.pdf"))
+        .andExpect(jsonPath("$.documents[0].sha256Hash").isNotEmpty())
+        .andExpect(jsonPath("$.documents[0].fechaExpiracion").doesNotExist());
     mvc.perform(get("/api/v1/reviews/documents/"+document.getId()+"/content").header("Authorization",bearer("owner@example.com","COMPRADOR")))
         .andExpect(status().isOk()).andExpect(content().contentType("application/pdf"));
     createBuyerWithIdentity("other@example.com",token("other@example.com"),file("other.pdf","%PDF-1.4\nother".getBytes(StandardCharsets.US_ASCII),"application/pdf"),"DULL8501011A6","DULL850101HDFRRS05").andExpect(status().isCreated());
     mvc.perform(get("/api/v1/reviews/documents/"+document.getId()+"/content").header("Authorization",bearer("other@example.com","COMPRADOR")))
         .andExpect(status().isForbidden());
+  }
+
+  @Test void approvedBuyerReceivesConfiguredSpeiDestinationAndFrozenPaymentFields() throws Exception {
+    jdbc.update("insert into system_setting(setting_key,setting_value,updated_at) values(?,?,CURRENT_TIMESTAMP)","SUBASTA_BANK_ACCOUNT","032180000118359719");
+    String response=createBuyer("buyer@example.com",token("buyer@example.com"),file("id.pdf",pdf)).andReturn().getResponse().getContentAsString();
+    String applicationId=new com.fasterxml.jackson.databind.ObjectMapper().readTree(response).get("id").asText();
+    mvc.perform(patch("/api/v1/reviews/applications/"+applicationId+"/decision").header("If-Match","\"0\"")
+        .header("Authorization",bearer("reviewer@example.com","CONTROLER")).contentType(MediaType.APPLICATION_JSON).content("{\"decision\":\"VERIFICAR\"}"))
+        .andExpect(status().isOk());
+    mvc.perform(get("/api/v1/onboarding/me").header("Authorization",bearer("buyer@example.com","COMPRADOR")))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.clabeDestino").value("032180000118359719"))
+        .andExpect(jsonPath("$.montoMxn").value(5000.0)).andExpect(jsonPath("$.referenciaUnica").value(org.hamcrest.Matchers.matchesRegex("CMP-0001-[0-9]{6}")));
   }
 
   private String bearer(String email,String role){return "Bearer "+tokens.issue(email,JwtTokenService.ACCESS_TOKEN,List.of(role),600);}

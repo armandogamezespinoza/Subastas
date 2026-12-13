@@ -1,6 +1,7 @@
 package com.subasta.infrastructure.adapter.in.rest;
 
 import com.subasta.application.service.OnboardingApplicationService;
+import com.subasta.application.service.VehicleInventoryService;
 import com.subasta.domain.model.OnboardingApplication;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -24,7 +25,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/reviews")
 public class ReviewController {
   private final OnboardingApplicationService onboarding;
-  public ReviewController(OnboardingApplicationService onboarding){this.onboarding=onboarding;}
+  private final VehicleInventoryService vehicles;
+  public ReviewController(OnboardingApplicationService onboarding,VehicleInventoryService vehicles){this.onboarding=onboarding;this.vehicles=vehicles;}
 
   @GetMapping("/kpis") public ReviewKpis kpis(){
     List<OnboardingApplication> apps=onboarding.listReviews();
@@ -34,7 +36,7 @@ public class ReviewController {
   }
   @GetMapping("/applications") public CollectionPage<ReviewResponse> applications(@org.springframework.web.bind.annotation.RequestParam(defaultValue="1")int pageNumber,@org.springframework.web.bind.annotation.RequestParam(defaultValue="25")int pageSize){return CollectionPage.of(onboarding.listReviews().stream().map(ReviewResponse::from).toList(),pageNumber,pageSize,"/api/v1/reviews/applications");}
   @GetMapping("/applications/{applicationId}") public ResponseEntity<ReviewResponse> application(@PathVariable UUID applicationId){
-    OnboardingApplication app=onboarding.getReview(applicationId); return ResponseEntity.ok().eTag(etag(app.version())).body(ReviewResponse.from(app));
+    OnboardingApplication app=onboarding.getReview(applicationId); return ResponseEntity.ok().eTag(etag(app.version())).body(ReviewResponse.from(app,onboarding.getReviewDocuments(applicationId)));
   }
   @PatchMapping("/applications/{applicationId}/decision")
   public ResponseEntity<ReviewResponse> decision(@PathVariable UUID applicationId,@RequestHeader(HttpHeaders.IF_MATCH) String ifMatch,
@@ -51,16 +53,19 @@ public class ReviewController {
   @GetMapping("/documents/{documentId}/content")
   public ResponseEntity<byte[]> content(@PathVariable UUID documentId,Authentication auth){
     List<String> roles=auth.getAuthorities().stream().map(GrantedAuthority::getAuthority).map(r->r.replaceFirst("^ROLE_","")).toList();
-    var document=onboarding.readDocument(documentId,auth.getName(),roles);
+    var document=onboarding.isOnboardingDocument(documentId)?onboarding.readDocument(documentId,auth.getName(),roles):vehicles.readReviewDocument(documentId,roles);
     String disposition="inline; filename*=UTF-8''"+java.net.URLEncoder.encode(document.filename(),StandardCharsets.UTF_8).replace("+","%20");
     return ResponseEntity.ok().contentType(MediaType.parseMediaType(document.mediaType())).header(HttpHeaders.CONTENT_DISPOSITION,disposition).body(document.content());
   }
+  @GetMapping("/units/{unitId}") public ResponseEntity<ReviewUnitResponse> unit(@PathVariable UUID unitId){var unit=vehicles.getReviewUnit(unitId);return ResponseEntity.ok(new ReviewUnitResponse(unit.getId(),unit.getSellerId(),unit.getVin(),unit.getStatus(),unit.getDescription(),vehicles.reviewDocuments(unitId)));}
   private String etag(long version){return "\""+version+"\"";}
   private long version(String etag){try{return Long.parseLong(etag.replace("\"", "").trim());}catch(NumberFormatException e){throw new ApiException(HttpStatus.PRECONDITION_FAILED,"ETAG_INVALIDO","La cabecera If-Match no contiene una versión válida");}}
   public record DecisionRequest(String decision){}
   public record ExpirationRequest(LocalDate expiration){}
   public record ReviewKpis(long pending,long active,long rejected){}
-  public record ReviewResponse(UUID id,UUID userId,String folio,String role,String status,String name,String rfc,String curp,String depositReference,String depositAmount,long version,boolean active){
-    static ReviewResponse from(OnboardingApplication a){return new ReviewResponse(a.id(),a.userId(),a.folio(),a.role().name(),a.status().name(),a.legalName(),a.rfc().value(),a.curp().value(),a.depositReference(),a.depositAmount()==null?null:a.depositAmount().toPlainString(),a.version(),a.active());}
+  public record ReviewUnitResponse(UUID id,UUID sellerId,String vin,String status,String description,List<OnboardingApplicationService.DocumentSummary> documents){}
+  public record ReviewResponse(UUID id,UUID userId,String folio,String role,String status,String name,String rfc,String curp,String depositReference,String depositAmount,long version,boolean active,List<OnboardingApplicationService.DocumentSummary> documents){
+    static ReviewResponse from(OnboardingApplication a){return from(a,List.of());}
+    static ReviewResponse from(OnboardingApplication a,List<OnboardingApplicationService.DocumentSummary> documents){return new ReviewResponse(a.id(),a.userId(),a.folio(),a.role().name(),a.status().name(),a.legalName(),a.rfc().value(),a.curp().value(),a.depositReference(),a.depositAmount()==null?null:a.depositAmount().toPlainString(),a.version(),a.active(),documents);}
   }
 }
