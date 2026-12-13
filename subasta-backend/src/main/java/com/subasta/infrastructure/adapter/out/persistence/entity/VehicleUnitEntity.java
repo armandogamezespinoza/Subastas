@@ -22,6 +22,7 @@ public class VehicleUnitEntity {
   protected VehicleUnitEntity(){}
   public static VehicleUnitEntity create(UUID seller,String vin,String description){var e=new VehicleUnitEntity();e.id=UUID.randomUUID();e.sellerId=seller;e.vin=vin;e.description=description;e.status="BORRADOR";e.createdAt=Instant.now();return e;}
   public UUID getId(){return id;} public UUID getSellerId(){return sellerId;} public String getVin(){return vin;} public String getStatus(){return status;} public String getInvoiceKey(){return invoiceKey;} public Map<PhotoSlot,String> getPhotos(){return Map.copyOf(photos);}
+  public String getDescription(){return description;}public void updateDescription(String value){ensureEditable();if(value==null||value.isBlank())throw new IllegalArgumentException("La descripción es obligatoria");description=value.trim();}
   public void invoice(String key){ensureEditable();invoiceKey=key;}
   public void photo(PhotoSlot slot,String key){ensureEditable();photos.put(slot,key);}
   public void submit(){ensureEditable();var missing=new java.util.ArrayList<String>();if(invoiceKey==null)missing.add("FACTURA");for(var slot:PhotoSlot.values())if(!photos.containsKey(slot))missing.add(slot.name());if(!missing.isEmpty())throw new IllegalStateException("Faltan requisitos para enviar la unidad: "+String.join(", ",missing));status="EN_REVISION";}

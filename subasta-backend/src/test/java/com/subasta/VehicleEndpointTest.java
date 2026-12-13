@@ -18,10 +18,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest @AutoConfigureMockMvc
 class VehicleEndpointTest {
   @Autowired MockMvc mvc; @Autowired JwtTokenService tokens; @Autowired UserJpaRepository users;
+  @Autowired VehicleUnitJpaRepository vehicleUnits;
   @Autowired OnboardingApplicationJpaRepository applications; @Autowired OnboardingDocumentJpaRepository documents;
   @Autowired VerifiedEmailTokenJpaRepository verifiedTokens; @Autowired OutboxEventJpaRepository outbox;
   @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
-  @BeforeEach void clear(){documents.deleteAll();applications.deleteAll();verifiedTokens.deleteAll();outbox.deleteAll();users.deleteAll();jdbc.execute("alter sequence buyer_folio_seq restart with 1");jdbc.execute("alter sequence seller_folio_seq restart with 1");}
+  @BeforeEach void clear(){documents.deleteAll();applications.deleteAll();verifiedTokens.deleteAll();outbox.deleteAll();vehicleUnits.deleteAll();users.deleteAll();jdbc.execute("alter sequence buyer_folio_seq restart with 1");jdbc.execute("alter sequence seller_folio_seq restart with 1");}
   @Test void onlyActiveSellerMayCreateUniqueVinVehicleAndSubmissionRequiresInvoiceAndFourteenPhotos() throws Exception {
     users.save(new com.subasta.infrastructure.adapter.out.persistence.entity.UserEntity("seller@example.com","{noop}password","VENDEDOR",java.time.Instant.now()));
     String bearer="Bearer "+tokens.issue("seller@example.com",JwtTokenService.ACCESS_TOKEN,List.of("VENDEDOR"),600);
