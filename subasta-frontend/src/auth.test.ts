@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clabeError, distributeOtpPaste, hasValidClabeChecksum, isValidClabe, isValidCurp, isValidPassword, isValidRfc } from './auth'
+import { clabeError, distributeOtpPaste, fieldFromOnboardingError, hasValidClabeChecksum, isValidClabe, isValidCurp, isValidPassword, isValidRfc } from './auth'
 
 describe('auth form helpers', () => {
   it('distributes a pasted verification code across six digits', () => {
@@ -36,5 +36,13 @@ describe('auth form helpers', () => {
     expect(isValidPassword('NoNumberHere!!')).toBe(false)
     expect(isValidPassword('NoSymbol12345')).toBe(false)
     expect(isValidPassword('nouppercase123!')).toBe(false)
+  })
+
+  it('maps server validation errors to onboarding fields using details or message', () => {
+    expect(fieldFromOnboardingError({ message: 'El RFC ya se encuentra registrado' })).toBe('rfc')
+    expect(fieldFromOnboardingError({ message: 'Datos inválidos', details: [{ field: 'datos.curp' }] })).toBe('curp')
+    expect(fieldFromOnboardingError({ message: 'CLABE inválida' })).toBe('clabe')
+    expect(fieldFromOnboardingError({ message: 'El correo electrónico ya existe' })).toBe('email')
+    expect(fieldFromOnboardingError({ message: 'Archivo inválido' })).toBeNull()
   })
 })

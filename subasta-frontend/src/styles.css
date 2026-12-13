@@ -39,6 +39,12 @@
 .password-checklist li svg{color:#94a3b8}
 .password-checklist li.valid{color:#047857}
 .password-checklist li.valid svg{color:#059669}
+.input.server-field-invalid{border-color:#dc2626;background:#fffafa;box-shadow:0 0 0 2px #fee2e2}
+.input.server-field-invalid:focus{border-color:#b91c1c;box-shadow:0 0 0 3px #fecaca}
+.onboarding-server-error{display:grid;gap:5px;margin:12px 0;padding:11px 12px;font-size:12px;line-height:1.45}
+.onboarding-server-error b{font-size:12px}
+.onboarding-server-error small{color:#991b1b;font-size:10px}
+.onboarding-server-error ul{margin:0;padding-left:18px;color:#991b1b;font-size:10px}
 @media(max-width:520px){.onboarding-dialog{padding:20px}.onboarding-grid{grid-template-columns:minmax(0,1fr)}.password-checklist{grid-template-columns:1fr 1fr}}
 
 /* KYC review workspace */

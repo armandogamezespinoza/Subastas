@@ -4,9 +4,9 @@ import { z } from 'zod'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Activity, ArrowRight, Bell, CarFront, Check, ChevronRight, Clock3, Download as DownloadIcon, ExternalLink, FileCheck2, FileText, Gavel, LayoutDashboard, LogOut, Menu, Minus, Plus, Search, ShieldCheck, UploadCloud, Users, WalletCards, X } from 'lucide-react'
-import { authorizedFetch, download, getSession, request, setSession, type Session, HttpError } from './api/client'
+import { authorizedFetch, download, getSession, request, setSession, type ApiError, type Session, HttpError } from './api/client'
 import { Badge, Button, Card, Field, Input, PageTitle } from './components/ui'
-import { clabeError, distributeOtpPaste, isValidClabe, isValidCurp, isValidRfc } from './auth'
+import { clabeError, distributeOtpPaste, fieldFromOnboardingError, isValidClabe, isValidCurp, isValidRfc, type OnboardingField } from './auth'
 
 type Page<T> = { entities: T[]; pageNumber: number; pageSize: number; total: number }
 type Lot = { id: string; auctionId: string; unitId: string; status: string; startingPrice: number; minimumIncrement: number; closesAt: string; currentBid: number | null; photos?: {slot:string;url:string|null}[] }
@@ -89,6 +89,8 @@ function FlowModal({ mode, close, notify }: { mode: 'recover' | 'onboarding'; cl
   const [code, setCode] = useState('')
   const [cooldown, setCooldown] = useState(0)
   const [error, setError] = useState('')
+  const [apiError, setApiError] = useState<ApiError | null>(null)
+  const [serverField, setServerField] = useState<OnboardingField | null>(null)
   const [token, setToken] = useState('')
   const [files, setFiles] = useState<File[]>([])
   const [role, setRole] = useState<'COMPRADOR' | 'VENDEDOR'>('COMPRADOR')
@@ -129,7 +131,7 @@ function FlowModal({ mode, close, notify }: { mode: 'recover' | 'onboarding'; cl
     if (mode === 'onboarding' && !await form.trigger()) return
     if (mode === 'onboarding' && !files.length) return
     try {
-      setError('')
+      setError(''); setApiError(null); setServerField(null)
       await request('/auth/otp/send', { method: 'POST', authenticated: false, body: { email, proposito: mode === 'recover' ? 'RECUPERACION' : 'REGISTRO' } })
       setStep(true)
       setCooldown(60)
@@ -157,7 +159,13 @@ function FlowModal({ mode, close, notify }: { mode: 'recover' | 'onboarding'; cl
       await request(role === 'COMPRADOR' ? '/onboarding/buyers' : '/onboarding/sellers', { method: 'POST', authenticated: false, body: data })
       notify('Solicitud de comprador enviada.')
       close()
-    } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo completar la solicitud') }
+    } catch (e) {
+      if (e instanceof HttpError) {
+        setApiError(e.payload)
+        setServerField(fieldFromOnboardingError(e.payload))
+        setError(e.payload.message || 'No se pudo crear la solicitud.')
+      } else setError(e instanceof Error ? e.message : 'No se pudo completar la solicitud')
+    }
   })
   const registerText = (name: 'nombreCompleto' | 'rfc' | 'curp' | 'clabe') => ({
     ...form.register(name),
@@ -165,6 +173,7 @@ function FlowModal({ mode, close, notify }: { mode: 'recover' | 'onboarding'; cl
       let value = event.target.value
       if (name === 'rfc' || name === 'curp') value = value.toUpperCase()
       if (name === 'clabe') value = value.replace(/\D/g, '')
+      if (serverField === name) { setServerField(null); setApiError(null); setError('') }
       form.setValue(name, value, { shouldDirty: true, shouldValidate: true })
     },
   })
@@ -176,19 +185,19 @@ function FlowModal({ mode, close, notify }: { mode: 'recover' | 'onboarding'; cl
     <h2>{step ? 'Verifica tu correo' : mode === 'recover' ? 'Recupera tu cuenta' : 'Crea tu perfil SUBASTA'}</h2>
     <p>{step ? `Ingresa el código de 6 dígitos enviado a ${email}` : mode === 'recover' ? 'Solicita un código de verificación para crear una nueva contraseña.' : 'Completa tus datos e inicia la validación de identidad.'}</p>
     {step ? <div className="otp-step"><div className="otp-inputs">{Array.from({ length: 6 }, (_, i) => <Input aria-label={`Dígito ${i + 1}`} key={i} inputRef={el => { otpRefs.current[i] = el }} maxLength={1} inputMode="numeric" value={code[i] ?? ''} onChange={e => { const digit = e.target.value.replace(/\D/g, '').slice(-1); setCode(previous => { const next = previous.padEnd(6, ' ').split(''); next[i] = digit; return next.join('').trimEnd() }); if (digit && i < 5) otpRefs.current[i + 1]?.focus() }} onKeyDown={e => { if (e.key === 'Backspace' && !code[i] && i > 0) otpRefs.current[i - 1]?.focus() }} onPaste={e => { e.preventDefault(); const digits = distributeOtpPaste(e.clipboardData.getData('text')); setCode(digits.join('')); otpRefs.current[Math.min(digits.length, 5)]?.focus() }}/>)}</div><Button className="full-width" disabled={code.length !== 6} onClick={() => void verify()}>Verificar código <ArrowRight size={15}/></Button><button className="resend-link" disabled={cooldown > 0} onClick={() => void send()}>{cooldown ? `Reenviar código en ${cooldown}s` : 'Reenviar código'}</button></div> : <form onSubmit={submit} noValidate>
-      <Field label="Correo electrónico" error={form.formState.errors.email?.message}><Input type="email" autoComplete="email" value={emailValue} placeholder="nombre@correo.com" {...form.register('email')} onChange={e => { form.setValue('email', e.target.value, { shouldDirty: true, shouldValidate: true }); setEmail(e.target.value) }}/></Field>
+      <Field label="Correo electrónico" error={form.formState.errors.email?.message}><Input type="email" autoComplete="email" value={emailValue} placeholder="nombre@correo.com" aria-invalid={serverField === 'email'} className={serverField === 'email' ? 'server-field-invalid' : ''} {...form.register('email')} onChange={e => { if (serverField === 'email') { setServerField(null); setApiError(null); setError('') }; form.setValue('email', e.target.value, { shouldDirty: true, shouldValidate: true }); setEmail(e.target.value) }}/></Field>
       {mode === 'onboarding' && <>
         <Field label="Tipo de cuenta"><select className="input" value={role} onChange={e => { setRole(e.target.value as 'COMPRADOR' | 'VENDEDOR'); void form.trigger(['clabe']) }}><option value="COMPRADOR">Comprador · depósito de garantía $5,000</option><option value="VENDEDOR">Vendedor · depósito de garantía $3,000</option></select></Field>
         <div className="form-grid onboarding-grid">
           <Field label="Nombre o razón social" error={form.formState.errors.nombreCompleto?.message}><Input {...registerText('nombreCompleto')} maxLength={150} placeholder="Nombre legal"/></Field>
-          <Field label="RFC" error={form.formState.errors.rfc?.message}><Input {...registerText('rfc')} maxLength={13} placeholder="RFC"/><small className="field-counter">{form.watch('rfc').length}/13</small></Field>
-          <Field label="CURP" error={form.formState.errors.curp?.message}><Input {...registerText('curp')} maxLength={18} placeholder="18 caracteres"/><small className="field-counter">{form.watch('curp').length}/18</small></Field>
-          <Field label="CLABE" error={form.formState.errors.clabe?.message ?? (role === 'VENDEDOR' && !form.watch('clabe') ? 'La CLABE es obligatoria para vendedores' : clabeError(form.watch('clabe')))}><Input className="mono clabe-input w-full min-w-0 font-mono text-sm tracking-wider h-10 rounded-md border-slate-200" {...registerText('clabe')} maxLength={18} inputMode="numeric" placeholder="18 dígitos"/><small className="field-counter">{form.watch('clabe').length}/18</small></Field>
+          <Field label="RFC" error={form.formState.errors.rfc?.message}><Input {...registerText('rfc')} aria-invalid={serverField === 'rfc'} className={serverField === 'rfc' ? 'server-field-invalid' : ''} maxLength={13} placeholder="RFC"/><small className="field-counter">{form.watch('rfc').length}/13</small></Field>
+          <Field label="CURP" error={form.formState.errors.curp?.message}><Input {...registerText('curp')} aria-invalid={serverField === 'curp'} className={serverField === 'curp' ? 'server-field-invalid' : ''} maxLength={18} placeholder="18 caracteres"/><small className="field-counter">{form.watch('curp').length}/18</small></Field>
+          <Field label="CLABE" error={form.formState.errors.clabe?.message ?? (role === 'VENDEDOR' && !form.watch('clabe') ? 'La CLABE es obligatoria para vendedores' : clabeError(form.watch('clabe')))}><Input aria-invalid={serverField === 'clabe'} className={`mono clabe-input w-full min-w-0 font-mono text-sm tracking-wider h-10 rounded-md border-slate-200 ${serverField === 'clabe' ? 'server-field-invalid' : ''}`} {...registerText('clabe')} maxLength={18} inputMode="numeric" placeholder="18 dígitos"/><small className="field-counter">{form.watch('clabe').length}/18</small></Field>
         </div>
         <DocumentDropzone files={files} onChange={setFiles} requiredError={files.length === 0}/>
       </>}
       <Field label="Contraseña (mínimo 12 caracteres)" error={form.formState.errors.password?.message}><Input type="password" autoComplete={mode === 'recover' ? 'new-password' : 'new-password'} minLength={12} maxLength={128} {...form.register('password')}/><small className="field-counter">{password.length} caracteres</small>{<PasswordChecklist value={password}/>}</Field>
-      {error && <div className="form-error">{error}</div>}
+      {error && <div className="form-error onboarding-server-error" role="alert"><b>{error}</b>{apiError?.code && <small>Código: {apiError.code}{apiError.status ? ` · HTTP ${apiError.status}` : ''}</small>}{apiError?.details?.length ? <ul>{apiError.details.map((detail, index) => <li key={`${detail.field ?? 'detalle'}-${index}`}>{[detail.field, detail.constraint].filter(Boolean).join(' · ')}</li>)}</ul> : null}</div>}
       {!token ? <Button type="button" className="full-width" disabled={!readyToSendCode} onClick={() => void send()}>Enviar código de verificación <ArrowRight size={15}/></Button> : <><div className="verified-note"><Check size={16}/> Correo verificado</div><Button className="full-width">{mode === 'recover' ? 'Actualizar contraseña' : 'Enviar solicitud'} <ArrowRight size={15}/></Button></>}
     </form>}
     <button className="resend-link" onClick={close}>Volver a inicio de sesión</button>

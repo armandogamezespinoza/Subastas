@@ -2,6 +2,16 @@ export function distributeOtpPaste(value: string): string[] {
   return value.replace(/\D/g, '').slice(0, 6).split('')
 }
 
+export type OnboardingField = 'email' | 'rfc' | 'curp' | 'clabe'
+export function fieldFromOnboardingError(error: { message?: string; details?: { field?: string; constraint?: string }[] }): OnboardingField | null {
+  const source = [error.message, ...(error.details ?? []).flatMap(detail => [detail.field, detail.constraint])].filter(Boolean).join(' ').toLowerCase()
+  if (source.includes('rfc')) return 'rfc'
+  if (source.includes('curp')) return 'curp'
+  if (source.includes('clabe')) return 'clabe'
+  if (source.includes('email') || source.includes('correo')) return 'email'
+  return null
+}
+
 export function clabeError(value: string | undefined): string | undefined {
   if (!value) return undefined
   if (!/^\d{18}$/.test(value)) return 'CLABE de 18 dígitos'
