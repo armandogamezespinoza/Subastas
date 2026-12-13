@@ -72,28 +72,33 @@
 @media(max-width:600px){.seller-fields,.seller-deposit-form{grid-template-columns:1fr}.seller-profile-heading{flex-wrap:wrap}}
 @media(max-width:520px){.onboarding-dialog{padding:20px}.onboarding-grid{grid-template-columns:minmax(0,1fr)}.password-checklist{grid-template-columns:1fr 1fr}}
 
-/* Restored dark registration dialog */
-.registration-dialog{width:min(620px,100%);max-height:94vh;padding:28px;background:#16191e;color:#f4f4f5;border:1px solid #2b3038;border-radius:12px}
-.registration-dialog .modal-close{background:#252a31;color:#b7bdc7}
-.registration-dialog .flow-icon{background:#2b1c17;color:#ff5a1e}
-.registration-dialog .eyebrow.dark{color:#a6abb4}
-.registration-dialog h2,.registration-dialog #verify-title{color:#f4f4f5}
-.registration-dialog>p{color:#a6abb4}
-.registration-dialog .field .label{color:#d5d8dd}
-.registration-dialog .input{background:#0f1115;color:#f4f4f5;border-color:#343942}
-.registration-dialog .input::placeholder{color:#737b87}
-.registration-dialog .input:focus{border-color:#ff5a1e;box-shadow:0 0 0 2px #ff5a1e2b}
-.registration-dialog .button-primary{background:#ff5a1e;color:#fff}
-.registration-dialog .button-primary:hover{background:#e94c13}
-.registration-dialog .field-counter,.registration-dialog .password-checklist{color:#969da8}
-.registration-dialog .document-dropzone{background:#0f1115;border-color:#454b55;color:#d5d8dd}
-.registration-dialog .document-dropzone svg{color:#ff5a1e}
-.registration-dialog .document-dropzone:hover,.registration-dialog .document-dropzone.is-dragging{border-color:#ff5a1e;background:#211813}
-.registration-dialog .selected-files li{background:#0f1115;border-color:#343942;color:#e4e4e7}
-.registration-dialog .selected-files li>svg{color:#ff5a1e}
-.registration-dialog .file-ready-badge{background:#163126;color:#6ee7b7}
-.registration-dialog .verified-note{color:#6ee7b7}
-.registration-dialog .resend-link{color:#ff7847}
+/* Clear, consistent registration controls */
+.registration-dialog{width:min(620px,100%);max-height:94vh;padding:28px;background:#fff;color:#0f172a;border:1px solid #e2e8f0;border-radius:12px}
+.registration-dialog .modal-close{background:#f8fafc;color:#475569}
+.registration-dialog .flow-icon{background:#eff6ff;color:#1d3b6e}
+.registration-dialog .eyebrow.dark{color:#64748b}
+.registration-dialog h2,.registration-dialog #verify-title{color:#0f172a}
+.registration-dialog>p{color:#64748b}
+.registration-dialog .field .label{color:#475569}
+.registration-dialog #onboardingForm .input,
+.registration-dialog #onboardingForm select.input{height:40px;min-width:0;width:100%;padding:0 11px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#0f172a;font-size:13px;line-height:normal;vertical-align:middle}
+.registration-dialog #onboardingForm .input::placeholder{color:#94a3b8}
+.registration-dialog #onboardingForm .input:focus{border-color:#1d3b6e;box-shadow:0 0 0 2px #1d3b6e1a}
+.registration-dialog #onboardingForm .input.server-field-invalid{border-color:#dc2626;background:#fffafa;box-shadow:0 0 0 2px #fee2e2}
+.registration-dialog #onboardingForm .input.server-field-invalid:focus{border-color:#b91c1c;box-shadow:0 0 0 3px #fecaca}
+.registration-dialog #onboardingForm .clabe-input{font-family:'JetBrains Mono',monospace;letter-spacing:.08em}
+.registration-dialog .button-primary{background:#1d3b6e;color:#fff}
+.registration-dialog .button-primary:hover{background:#17315d}
+.registration-dialog .field-counter,.registration-dialog .password-checklist{color:#64748b}
+.registration-dialog .field-counter{display:block;min-height:12px;margin-top:0;text-align:right;line-height:12px;font-variant-numeric:tabular-nums}
+.registration-dialog .document-dropzone{background:#f8fafc;border-color:#94a3b8;color:#334155}
+.registration-dialog .document-dropzone svg{color:#1d3b6e}
+.registration-dialog .document-dropzone:hover,.registration-dialog .document-dropzone.is-dragging{border-color:#1d3b6e;background:#eff6ff}
+.registration-dialog .selected-files li{background:#f8fafc;border-color:#e2e8f0;color:#334155}
+.registration-dialog .selected-files li>svg{color:#1d3b6e}
+.registration-dialog .file-ready-badge{background:#ecfdf5;color:#047857}
+.registration-dialog .verified-note{color:#047857}
+.registration-dialog .resend-link{color:#1d3b6e}
 .registration-dialog .otp-inputs .input{text-align:center;font-family:'JetBrains Mono',monospace;font-size:18px}
 .registration-dialog .address-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
 .registration-dialog #onboardingForm{display:grid;gap:0}
