@@ -1,0 +1,7 @@
+package com.subasta.infrastructure.config;
+import io.github.bucket4j.*;import jakarta.servlet.*;import jakarta.servlet.http.*;import java.io.IOException;import java.time.Duration;import java.util.concurrent.ConcurrentHashMap;import org.springframework.core.Ordered;import org.springframework.core.annotation.Order;import org.springframework.stereotype.Component;import org.springframework.web.filter.OncePerRequestFilter;
+@Component @Order(Ordered.HIGHEST_PRECEDENCE+20) public class RateLimitFilter extends OncePerRequestFilter{
+ private final ConcurrentHashMap<String,Bucket> buckets=new ConcurrentHashMap<>();
+ @Override protected boolean shouldNotFilter(HttpServletRequest request){String path=request.getRequestURI();return !(path.startsWith("/api/v1/auth/")||path.startsWith("/api/v1/onboarding/"));}
+ @Override protected void doFilterInternal(HttpServletRequest request,HttpServletResponse response,FilterChain chain)throws ServletException,IOException{String ip=request.getRemoteAddr();var bucket=buckets.computeIfAbsent(ip,k->Bucket.builder().addLimit(Bandwidth.builder().capacity(60).refillGreedy(60,Duration.ofMinutes(1)).build()).build());if(!bucket.tryConsume(1)){response.setStatus(429);response.setContentType("application/json;charset=UTF-8");response.getWriter().write("{\"status\":429,\"code\":\"LIMITE_DE_SOLICITUDES\",\"message\":\"Demasiadas solicitudes. Inténtalo más tarde\",\"contextId\":\"\",\"details\":[]}");return;}chain.doFilter(request,response);}
+}

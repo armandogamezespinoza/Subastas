@@ -17,6 +17,8 @@ spring:
       ddl-auto: create-drop
 
 app:
+  webhooks:
+    secret: test-webhook-secret-0123456789012345
   security:
     jwt-secret: test-secret-0123456789-abcdefghijklmnopqrstuvwxyz-ABCDEFGHIJKLMNOPQRSTUVWXYZ-0123456789
     otp-encryption-key: test-otp-key-0123456789-abcdefghijklmnopqrstuvwxyz

@@ -1,0 +1,3 @@
+package com.subasta.infrastructure.config;
+import org.junit.jupiter.api.Test;import org.springframework.mock.web.*;import static org.junit.jupiter.api.Assertions.*;
+class RateLimitFilterTest{@Test void limitsAuthenticationRequestsPerClientIp()throws Exception{var filter=new RateLimitFilter();MockHttpServletResponse last=null;for(int i=0;i<61;i++){var request=new MockHttpServletRequest("POST","/api/v1/auth/otp/send");request.setRemoteAddr("192.0.2.44");last=new MockHttpServletResponse();filter.doFilter(request,last,new MockFilterChain());}assertNotNull(last);assertEquals(429,last.getStatus());assertTrue(last.getContentAsString().contains("LIMITE_DE_SOLICITUDES"));}}

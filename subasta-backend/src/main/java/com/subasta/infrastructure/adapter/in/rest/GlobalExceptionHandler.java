@@ -37,6 +37,11 @@ public class GlobalExceptionHandler {
     return response(HttpStatus.UNPROCESSABLE_ENTITY, "SOLICITUD_INVALIDA", "La solicitud contiene datos inválidos", List.of());
   }
 
+  @ExceptionHandler(IllegalStateException.class)
+  ResponseEntity<Map<String, Object>> handleBusinessState(IllegalStateException exception) {
+    return response(HttpStatus.UNPROCESSABLE_ENTITY, "BUSINESS_RULE_VIOLATION", exception.getMessage(), List.of());
+  }
+
   private ResponseEntity<Map<String, Object>> response(HttpStatus status, String code, String message, List<?> details) {
     return ResponseEntity.status(status).body(Map.of("status", status.value(), "code", code, "message", message,
         "contextId", UUID.randomUUID().toString(), "details", details));
