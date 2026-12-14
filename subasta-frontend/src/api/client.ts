@@ -9,7 +9,19 @@ export const getSession = (): Session | null => {
   try { const raw = localStorage.getItem('subasta.session'); session = raw ? JSON.parse(raw) as Session : null } catch { session = null }
   return session
 }
-export class HttpError extends Error { constructor(public payload: ApiError) { super(payload.message); this.name = 'HttpError' } }
+const errorMessages: Record<string, string> = {
+  CREDENCIALES_INVALIDAS: 'El correo electrónico o la contraseña son incorrectos.',
+  CORREO_NO_VERIFICADO: 'Debes verificar tu correo electrónico antes de iniciar sesión.',
+  PERFIL_NO_ACTIVO: 'Tu solicitud aún está en revisión. Te notificaremos por correo cuando sea aprobada.',
+  PERFIL_RECHAZADO: 'Tu solicitud fue rechazada. Revisa el correo electrónico asociado para conocer los detalles.',
+  CONFLICTO: 'Ya existe un registro con estos datos.',
+  HTTP_ERROR: 'No fue posible completar la solicitud. Inténtalo de nuevo.',
+}
+export function humanizeErrorMessage(message: string | undefined, code?: string): string {
+  if (!message || /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$/.test(message)) return errorMessages[code ?? ''] ?? 'No fue posible completar la solicitud. Inténtalo de nuevo.'
+  return message
+}
+export class HttpError extends Error { constructor(public payload: ApiError) { super(humanizeErrorMessage(payload.message, payload.code)); this.name = 'HttpError' } }
 async function renew(): Promise<boolean> {
   const current = getSession(); if (!current?.refreshToken) return false
   if (!refreshing) refreshing = fetch(`${API}/auth/tokens`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ grantType: 'refresh_token', refreshToken: current.refreshToken }) }).then(async response => {
@@ -30,7 +42,9 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     let body: BodyInit | undefined
     if (options.body instanceof FormData || options.body instanceof Blob) body = options.body
     else if (options.body !== undefined) { headers.set('Content-Type', 'application/json'); body = JSON.stringify(options.body) }
-    const response = await fetch(`${API}${path}`, { method: options.method ?? 'GET', headers, body })
+    let response: Response
+    try { response = await fetch(`${API}${path}`, { method: options.method ?? 'GET', headers, body }) }
+    catch { throw new Error('No fue posible conectar con el servicio. Revisa tu conexión e inténtalo de nuevo.') }
     if (response.status === 401 && retry && options.authenticated !== false && await renew()) return execute(false)
     return response
   }

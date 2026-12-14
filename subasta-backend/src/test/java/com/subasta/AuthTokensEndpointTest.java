@@ -17,6 +17,12 @@ import com.subasta.infrastructure.adapter.out.persistence.entity.UserEntity;impo
    mvc.perform(post("/api/v1/auth/tokens").contentType(MediaType.APPLICATION_JSON).content("{\"grantType\":\"refresh_token\",\"refreshToken\":\""+refresh+"\"}"))
        .andExpect(status().isUnauthorized());
  }
+ @Test void unverifiedEmailWithCorrectPasswordReturnsClearForbiddenMessage()throws Exception{
+   users.save(new UserEntity("unverified@example.com",encoder.encode("PasswordTest!2026"),"VENDEDOR",Instant.now()));
+   mvc.perform(post("/api/v1/auth/tokens").contentType(MediaType.APPLICATION_JSON).content("{\"grantType\":\"password\",\"identifier\":\"unverified@example.com\",\"password\":\"PasswordTest!2026\"}"))
+       .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("CORREO_NO_VERIFICADO"))
+       .andExpect(jsonPath("$.message").value("Aún no has verificado tu correo electrónico. Revisa tu bandeja de entrada para confirmarlo antes de iniciar sesión."));
+ }
  @Test void loginRequiresVerifiedAndActiveProfileThenAllowsAccessRefreshRotationAndRevocation()throws Exception{
    var inactive=new UserEntity("pending@example.com",encoder.encode("PasswordTest!2026"),"COMPRADOR",Instant.now());inactive.activateOnboarding();users.save(inactive);jdbc.update("update users set activo=false,estatus_perfil='APROBADO' where email=?","pending@example.com");
    mvc.perform(post("/api/v1/auth/tokens").contentType(MediaType.APPLICATION_JSON).content("{\"grantType\":\"password\",\"identifier\":\"pending@example.com\",\"password\":\"PasswordTest!2026\"}")).andExpect(status().isForbidden());

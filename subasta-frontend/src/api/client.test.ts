@@ -23,4 +23,9 @@ describe('API client', () => {
     expect(error.message).toBe('Revisa los datos')
     expect(error.payload.details?.[0]?.field).toBe('vin')
   })
+
+  it('shows a Spanish fallback when the API message is only a technical code', () => {
+    const error = new HttpError({ status: 403, code: 'CORREO_NO_VERIFICADO', message: 'CORREO_NO_VERIFICADO' })
+    expect(error.message).toBe('Debes verificar tu correo electrónico antes de iniciar sesión.')
+  })
 })
