@@ -161,6 +161,9 @@ public class OnboardingApplicationService {
   @Transactional
   public OnboardingApplication addDocument(String email, Upload upload) {
     OnboardingApplicationEntity entity=findMine(email); OnboardingApplication app=entity.toDomain();
+    if(app.status()!=OnboardingApplication.Status.ENVIADO&&app.status()!=OnboardingApplication.Status.EN_REVISION&&app.status()!=OnboardingApplication.Status.DEVUELTO_DATOS_FALTANTES)
+      throw forbidden("El expediente no admite carga de documentos en su estado actual");
+    if(upload==null||upload.filename()==null||upload.filename().isBlank()) throw validation("El documento es obligatorio");
     StoragePort.StoredDocument stored=storage.store(app.userId(),upload.filename(),upload.content(),upload.mediaType());
     try {
       if(documents.existsBySha256(stored.sha256().value())) throw conflict("El documento ya fue cargado en este expediente");
@@ -229,7 +232,7 @@ public class OnboardingApplicationService {
     OnboardingApplicationEntity entity=applications.findById(id).orElseThrow(()->notFound("No se encontró el expediente"));
     OnboardingApplication app=entity.toDomain();
     try { app.decide(version,decision,"%06d".formatted(random.nextInt(1_000_000))); }
-    catch(IllegalStateException stale) { throw new ApiException(HttpStatus.PRECONDITION_FAILED,"ETAG_DESACTUALIZADO",stale.getMessage()); }
+    catch(IllegalStateException rule) { throw stateConflict(rule); }
     entity.update(app); OnboardingApplicationEntity savedEntity=applications.save(entity); applications.flush(); OnboardingApplication saved=savedEntity.toDomain();
     jdbc.update("insert into review_decision_audit(id,application_id,reviewer_email,decision,reason,resulting_version,created_at) values(?,?,?,?,?,?,?)",
         UUID.randomUUID(),id,reviewerEmail,decision.name(),reason,saved.version(),Timestamp.from(Instant.now()));
@@ -263,10 +266,15 @@ public class OnboardingApplicationService {
 
   @Transactional
   public OnboardingApplication reconcile(UUID id) {
+    return reconcile(id, null);
+  }
+
+  @Transactional
+  public OnboardingApplication reconcile(UUID id, Long expectedVersion) {
     OnboardingApplicationEntity entity=applications.findById(id).orElseThrow(()->notFound("No se encontró el expediente"));
     OnboardingApplication app=entity.toDomain();
-    try { app.reconcileDeposit(); }
-    catch(IllegalStateException rule) { throw conflict(rule.getMessage()); }
+    try { app.reconcileDeposit(expectedVersion == null ? app.version() : expectedVersion); }
+    catch(IllegalStateException rule) { throw stateConflict(rule); }
     entity.update(app); OnboardingApplicationEntity savedEntity=applications.save(entity); applications.flush(); OnboardingApplication saved=savedEntity.toDomain();
     users.findById(saved.userId()).orElseThrow(()->notFound("No se encontró el titular del expediente")).activateOnboarding();
     return saved;
@@ -319,6 +327,13 @@ public class OnboardingApplicationService {
   private String validateRegimenFiscal(String value) {
     if(value==null||!List.of("601","603","605","606","612","626").contains(value)) throw validation("Selecciona un régimen fiscal válido");
     return value;
+  }
+  private ApiException stateConflict(IllegalStateException rule) {
+    String message = rule.getMessage() == null ? "Conflicto de estado" : rule.getMessage();
+    if (message.contains("ETag")) {
+      return new ApiException(HttpStatus.PRECONDITION_FAILED, "ETAG_DESACTUALIZADO", message);
+    }
+    return conflict(message);
   }
   private ApiException validation(String m){return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY,"REGLA_DE_NEGOCIO",m);}
   private ApiException conflict(String m){return new ApiException(HttpStatus.CONFLICT,"CONFLICTO",m);}

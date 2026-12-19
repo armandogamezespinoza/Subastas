@@ -12,3 +12,4 @@ uploads/
 
 # Generated Maven wrapper PowerShell script is excluded until normalized for consistent patch checks
 subasta-backend/mvnw.cmd
+target.root.bak/

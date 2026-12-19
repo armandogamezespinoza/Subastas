@@ -41,12 +41,16 @@ public class ReviewController {
   @PatchMapping("/applications/{applicationId}/decision")
   public ResponseEntity<ReviewResponse> decision(@PathVariable UUID applicationId,@RequestHeader(HttpHeaders.IF_MATCH) String ifMatch,Authentication auth,
       @RequestBody DecisionRequest request){
-    OnboardingApplication app=onboarding.decide(applicationId,version(ifMatch),OnboardingApplication.Decision.valueOf(request.decision()),auth.getName(),request.reason());
+    OnboardingApplication.Decision decision;
+    try { decision=OnboardingApplication.Decision.valueOf(request.decision()); }
+    catch(IllegalArgumentException|NullPointerException e){throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY,"DECISION_INVALIDA","La decisión no es válida");}
+    OnboardingApplication app=onboarding.decide(applicationId,version(ifMatch),decision,auth.getName(),request.reason());
     return ResponseEntity.ok().eTag(etag(app.version())).body(ReviewResponse.from(app));
   }
   @PatchMapping("/applications/{applicationId}/deposit-reconciliation")
-  public ResponseEntity<ReviewResponse> reconcile(@PathVariable UUID applicationId){
-    OnboardingApplication app=onboarding.reconcile(applicationId); return ResponseEntity.ok().eTag(etag(app.version())).body(ReviewResponse.from(app));
+  public ResponseEntity<ReviewResponse> reconcile(@PathVariable UUID applicationId,@RequestHeader(value=HttpHeaders.IF_MATCH,required=false) String ifMatch){
+    Long expectedVersion=(ifMatch==null||ifMatch.isBlank())?null:version(ifMatch);
+    OnboardingApplication app=onboarding.reconcile(applicationId,expectedVersion); return ResponseEntity.ok().eTag(etag(app.version())).body(ReviewResponse.from(app));
   }
   @PatchMapping("/documents/{documentId}/expiration")
   public ResponseEntity<Void> expiration(@PathVariable UUID documentId,@RequestBody ExpirationRequest request){onboarding.updateDocumentExpiration(documentId,request.expiration());return ResponseEntity.noContent().build();}

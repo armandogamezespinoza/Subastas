@@ -52,8 +52,14 @@ public class OnboardingApplicationEntity {
   public UUID getUserId(){return userId;}
   public String getStatus(){return status;}
   public OnboardingApplication toDomain() {
-    return OnboardingApplication.restore(id,userId,folio,Role.valueOf(role),legalName,new Rfc(rfc),new Curp(curp),
-        clabe==null?null:new Clabe(clabe),OnboardingApplication.Status.valueOf(status),version,depositReference,
+    OnboardingApplication.Status parsedStatus;
+    try { parsedStatus=OnboardingApplication.Status.valueOf(status); }
+    catch(IllegalArgumentException e){throw new IllegalStateException("El estado del expediente almacenado no es válido");}
+    Role parsedRole;
+    try { parsedRole=Role.valueOf(role); }
+    catch(IllegalArgumentException e){throw new IllegalStateException("El rol del expediente almacenado no es válido");}
+    return OnboardingApplication.restore(id,userId,folio,parsedRole,legalName,new Rfc(rfc),new Curp(curp),
+        clabe==null?null:new Clabe(clabe),parsedStatus,version,depositReference,
         depositAmount,depositProofKey,trackingKey,active,regimenFiscal);
   }
 }
