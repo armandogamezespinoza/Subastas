@@ -42,7 +42,7 @@ public final class UserAccount {
     if (!Role.internalRoles().contains(role) || role == Role.ADMINISTRADOR) {
       throw new IllegalArgumentException("El rol solicitado no es un rol interno permitido");
     }
-    return new UserAccount(id, email, passwordHash, role, false, true, ProfileStatus.ACTIVO,
+    return new UserAccount(id, email, passwordHash, role, true, true, ProfileStatus.ACTIVO,
         false, null, null, null, null);
   }
 
@@ -63,14 +63,16 @@ public final class UserAccount {
 
   public void suspend() {
     ensureNotAnonymized();
-    active = false;
-    status = ProfileStatus.SUSPENDIDO;
+    if(!active || status==ProfileStatus.SUSPENDIDO) throw new IllegalStateException("Solo una cuenta activa puede suspenderse");
+    active=false; status=ProfileStatus.SUSPENDIDO;
   }
 
   public void activate() {
     ensureNotAnonymized();
-    active = true;
-    status = ProfileStatus.ACTIVO;
+    if(active || status==ProfileStatus.ACTIVO) throw new IllegalStateException("La cuenta ya está activa");
+    if(status!=ProfileStatus.SUSPENDIDO&&status!=ProfileStatus.ENVIADO&&status!=ProfileStatus.VERIFICADO&&status!=ProfileStatus.APROBADO)
+      throw new IllegalStateException("La cuenta no admite activación en su estado actual");
+    active=true; status=ProfileStatus.ACTIVO;
   }
 
   public void anonymize(Instant now) {

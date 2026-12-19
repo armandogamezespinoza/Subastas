@@ -1,0 +1,24 @@
+spring:
+  sql:
+    init:
+      mode: always
+  mail:
+    host: localhost
+    port: 1025
+  datasource:
+    url: jdbc:h2:mem:subasta;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+  flyway:
+    enabled: false
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: create-drop
+
+app:
+  webhooks:
+    secret: test-webhook-secret-0123456789012345
+  security:
+    jwt-secret: test-secret-0123456789-abcdefghijklmnopqrstuvwxyz-ABCDEFGHIJKLMNOPQRSTUVWXYZ-0123456789
+    otp-encryption-key: test-otp-key-0123456789-abcdefghijklmnopqrstuvwxyz

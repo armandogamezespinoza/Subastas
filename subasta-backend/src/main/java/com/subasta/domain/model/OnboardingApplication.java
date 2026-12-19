@@ -58,7 +58,7 @@ public final class OnboardingApplication {
   public void markUnderReview() { if (role != Role.VENDEDOR) throw new IllegalStateException("Solo un perfil vendedor puede iniciar esta revisión"); status=Status.EN_REVISION; }
   public void decide(long expectedVersion, Decision decision, String referenceSuffix) {
     if (version != expectedVersion) throw new IllegalStateException("La solicitud cambió; vuelve a cargarla y utiliza su ETag actual");
-    if (status != Status.ENVIADO && status != Status.EN_REVISION && status != Status.DEVUELTO_DATOS_FALTANTES)
+    if (status != Status.ENVIADO && status != Status.EN_REVISION)
       throw new IllegalStateException("La solicitud no admite dictamen en su estado actual");
     switch (decision) {
       case APROBAR -> {
@@ -85,6 +85,10 @@ public final class OnboardingApplication {
     depositProofKey=proofKey; trackingKey=tracking;
   }
   public void reconcileDeposit() {
+    reconcileDeposit(this.version);
+  }
+  public void reconcileDeposit(long expectedVersion) {
+    if (version != expectedVersion) throw new IllegalStateException("La solicitud cambió; vuelve a cargarla y utiliza su ETag actual");
     if (depositProofKey == null || trackingKey == null) throw new IllegalStateException("El depósito no tiene comprobante pendiente de conciliación");
     if (status != Status.APROBADO && status != Status.VERIFICADO) throw new IllegalStateException("El expediente no está aprobado para conciliación");
     active=true; status=Status.ACTIVO; version++;

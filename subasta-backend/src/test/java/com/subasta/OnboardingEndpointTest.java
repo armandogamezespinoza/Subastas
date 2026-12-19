@@ -39,7 +39,7 @@ class OnboardingEndpointTest {
   @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
   private final byte[] pdf="%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF".getBytes(StandardCharsets.US_ASCII);
 
-  @BeforeEach void clear() { reset(mailSender); jdbc.update("delete from review_decision_audit"); documents.deleteAll(); applications.deleteAll(); verifiedTokens.deleteAll(); outbox.deleteAll(); users.deleteAll(); jdbc.execute("alter sequence buyer_folio_seq restart with 1"); jdbc.execute("alter sequence seller_folio_seq restart with 1"); }
+  @BeforeEach void clear() { reset(mailSender); jdbc.execute("CREATE TABLE IF NOT EXISTS review_decision_audit(id UUID PRIMARY KEY,application_id UUID NOT NULL,reviewer_email VARCHAR(320) NOT NULL,decision VARCHAR(24) NOT NULL,reason VARCHAR(1000),resulting_version BIGINT NOT NULL,created_at TIMESTAMP WITH TIME ZONE NOT NULL)"); jdbc.update("delete from review_decision_audit"); documents.deleteAll(); applications.deleteAll(); verifiedTokens.deleteAll(); outbox.deleteAll(); users.deleteAll(); jdbc.execute("alter sequence buyer_folio_seq restart with 1"); jdbc.execute("alter sequence seller_folio_seq restart with 1"); }
 
   @Test void createsBuyerWithVerifiedExactEmailAndSequentialFolio() throws Exception {
     var response = createBuyer("buyer@example.com", token("buyer@example.com"), file("id.pdf", pdf));
@@ -204,6 +204,24 @@ class OnboardingEndpointTest {
     mvc.perform(get("/api/v1/onboarding/me").header("Authorization",bearer("buyer@example.com","COMPRADOR")))
         .andExpect(status().isOk()).andExpect(jsonPath("$.clabeDestino").value("032180000118359719"))
         .andExpect(jsonPath("$.montoMxn").value(5000.0)).andExpect(jsonPath("$.referenciaUnica").value(org.hamcrest.Matchers.matchesRegex("CMP-0001-[0-9]{6}")));
+  }
+
+  @Test void depositReconciliationEnforcesIfMatchWhenProvided() throws Exception {
+    String raw=createBuyer("buyer@example.com",token("buyer@example.com"),file("id.pdf",pdf)).andReturn().getResponse().getContentAsString();
+    String applicationId=new com.fasterxml.jackson.databind.ObjectMapper().readTree(raw).get("id").asText();
+    mvc.perform(patch("/api/v1/reviews/applications/"+applicationId+"/decision").header("If-Match","\"0\"")
+        .header("Authorization",bearer("reviewer@example.com","CONTROLER")).contentType(MediaType.APPLICATION_JSON)
+        .content("{\"decision\":\"VERIFICAR\"}"))
+        .andExpect(status().isOk());
+    mvc.perform(multipart("/api/v1/onboarding/me/guarantee-deposits").file(new MockMultipartFile("comprobante","proof.pdf","application/pdf","%PDF-1.4\nproof".getBytes(StandardCharsets.US_ASCII)))
+        .param("claveRastreo","TRACKING-ETAG").header("Authorization",bearer("buyer@example.com","COMPRADOR")))
+        .andExpect(status().isAccepted());
+    mvc.perform(patch("/api/v1/reviews/applications/"+applicationId+"/deposit-reconciliation").header("If-Match","\"0\"")
+        .header("Authorization",bearer("counter@example.com","CONTADOR")))
+        .andExpect(status().isPreconditionFailed());
+    mvc.perform(patch("/api/v1/reviews/applications/"+applicationId+"/deposit-reconciliation").header("If-Match","\"2\"")
+        .header("Authorization",bearer("counter@example.com","CONTADOR")))
+        .andExpect(status().isOk()).andExpect(header().string("ETag","\"3\"")).andExpect(jsonPath("$.active").value(true));
   }
 
   private String bearer(String email,String role){return "Bearer "+tokens.issue(email,JwtTokenService.ACCESS_TOKEN,List.of(role),600);}

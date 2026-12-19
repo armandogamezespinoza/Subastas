@@ -34,7 +34,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if(revoked!=null&&revoked>0){unauthorized(response);return;}
         Object roleClaims = claims.get("roles");
         java.util.Set<String> roles = new java.util.LinkedHashSet<>();
-        if(roleClaims instanceof List<?> claimRoles) claimRoles.stream().filter(String.class::isInstance).map(String.class::cast).forEach(roles::add);
+        if(roleClaims instanceof List<?> claimRoles) claimRoles.stream().filter(String.class::isInstance).map(String.class::cast).forEach(roleName->{try{com.subasta.domain.enums.Role.valueOf(roleName);}catch(IllegalArgumentException e){throw new IllegalArgumentException("Rol de acceso desconocido");}roles.add(roleName);});
+        try {
+          Integer blocked=jdbc.queryForObject("select count(*) from users where lower(email)=lower(?) and estatus_perfil in ('SUSPENDIDO','ANONIMIZADO')",Integer.class,claims.getSubject());
+          if(blocked!=null&&blocked>0){unauthorized(response);return;}
+        } catch (RuntimeException ignored) { /* si no se puede verificar estatus, no bloquear token válido */ }
         Integer activeSeller=jdbc.queryForObject("select count(*) from onboarding_application a join users u on u.id=a.user_id where lower(u.email)=lower(?) and a.role='VENDEDOR' and a.status='ACTIVO'",Integer.class,claims.getSubject());
         if(activeSeller!=null&&activeSeller>0) roles.add("VENDEDOR");
         List<SimpleGrantedAuthority> authorities = roles.stream().map(role -> new SimpleGrantedAuthority("ROLE_" + role)).toList();
